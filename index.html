@@ -84,7 +84,9 @@ button.ib{min-height:22px!important;height:22px!important;width:22px!important;f
 <label class="r pgr">主體補縫（保護主體用）<input type="range" id="pg" min="0" max="40" value="5"><b></b></label>
 <label class="r">筆刷大小<input type="range" id="br" min="4" max="160" value="30"><b></b></label>
 <div class="g2"><label><input type="checkbox" id="soft" checked>半透明去色（筆刷只擦背景色）</label><label><input type="checkbox" id="contig" checked>只去外圍相連背景</label><label><input type="checkbox" id="hard">硬邊（無半透明）</label><label><input type="checkbox" id="allf" checked>筆刷套用全部影格</label><label><input type="checkbox" id="prot" checked>🛡 保護主體（連線條內的白色／同色一起保護）</label></div>
-<div class="bar" style="margin-top:6px"><button id="rbr">清除筆刷痕跡</button></div><p class="hint">🧽擦掉：勾選「半透明去色」時，只會擦掉筆刷範圍內的背景色（含半透明邊緣），主體細節不會被抹掉；取消勾選則整塊擦成全透明。</p></details>
+<label class="r">筆刷容差（沒擦乾淨就調高，吃到線就調低）<input type="range" id="btol" min="8" max="90" value="32" data-u=""><b></b></label>
+<div class="bar"><label>🔒 鎖定的線稿顏色 <input type="color" id="lc" value="#000000"></label><button type="button" id="lca">自動偵測</button></div>
+<div class="bar" style="margin-top:6px"><button id="rbr">清除筆刷痕跡</button></div><p class="hint">🧽擦掉：勾選「半透明去色」時，<b>下筆那一點的顏色</b>就是要擦的顏色，請從殘留的色塊上開始塗；線稿顏色會被鎖住不擦。換另一種顏色的色塊時，放開再點一次。取消勾選則整塊擦成全透明。</p></details>
 <details open><summary><span>③ 色彩調整</span><button type="button" class="ib" aria-label="說明" title="說明">i</button></summary><div class="hbox hide"><dl><dt>RGB 曲線</dt><dd>橫軸是原本的亮度（左黑右白），縱軸是調整後的亮度，對角線＝不變。往上拉變亮、往下壓變暗，S 形增加對比。「紅／綠／藍」分別調單一色頻，可做偏色；「全部」調整體明暗。點空白處新增控制點，拖曳移動，快速點兩下刪除。</dd><dt>色相/飽和度（HSL）</dt><dd>在繪圖軟體裡通常叫「色相／飽和度」。色相＝整張圖的顏色整體轉動（藍變紫、紅、黃、綠…）；飽和度＝鮮豔程度，-100 變灰階；明度＝整體明暗。</dd><dt>色相曲線</dt><dd>橫軸是原本的顏色，縱軸是變成的顏色。拉動某一段就只把那個顏色換成另一個顏色，其他顏色不動，例如把藍色那段拉到紅色，天空會變紅但皮膚不變。</dd><dt>漸層對應</dt><dd>在繪圖軟體裡叫「漸層對應（Gradient Map）」。依像素亮度，把暗部到亮部換成你設定的漸層顏色，可做雙色調、復古、火焰等風格。「強度」控制和原圖的混合比例。</dd><dt>啟用／重設</dt><dd>取消「啟用」只是暫時不套用，設定仍保留。所有色彩調整只改顏色，不改透明度。</dd></dl></div>
 <div class="bar" id="ctab"><button data-m="rgb" class="on">RGB 曲線</button><button data-m="hsl">色相/飽和度</button><button data-m="hue">色相曲線</button><button data-m="gm">漸層對應</button></div>
 <p class="hint">四種模式可同時啟用，依序套用：RGB 曲線 → 色相/飽和度 → 色相曲線 → 漸層對應。</p>
@@ -365,9 +367,12 @@ function proc0(i,rc,out){const{w,h}=S,sd=S.fr[i].d.data,o=out||new ImageData(w,h
  const PR=$('#prot').checked?(S.PR[i]||(S.PR[i]=subj(SM||sd,w,h,FB||OB))):null;
  const A=S.A[i]||(S.A[i]=cutAlpha(sd,w,h,{...opts(),PR,FB,SM,OB})),R=A.rgb,ov=S.ov[i],hd=$('#hard').checked,BD=A.band;
  let A2=null;const[x0,y0,x1,y1]=rc||[0,0,w-1,h-1];for(let y=y0;y<=y1;y++)for(let p=y*w+x0,pe=y*w+x1;p<=pe;p++){const k=p*4,m=ov?ov[p]:0;
-  if(m===2||(PR&&PR[p]&&!m&&!(BD&&BD[p])&&!(OB&&OB[p]))){d[k]=sd[k];d[k+1]=sd[k+1];d[k+2]=sd[k+2];d[k+3]=sd[k+3];continue}
+  const kept=PR&&PR[p]&&!(BD&&BD[p])&&!(OB&&OB[p]);
+  if(m===2||(kept&&!m)){d[k]=sd[k];d[k+1]=sd[k+1];d[k+2]=sd[k+2];d[k+3]=sd[k+3];continue}
  let Ar=A,Rr=R;if(m===3){A2=A2||S.A2[i]||(S.A2[i]=cutAlpha(sd,w,h,{...opts(),contig:false,PR,FB,SM}));Ar=A2;Rr=A2.rgb}
-  let a=m===1?0:Ar[p];if(hd)a=a<128?0:255;
+  let a=m===1?0:Ar[p];
+  if(m>=10){const f=(m-10)/245,sa=sd[k+3];a=kept?sa:A[p];if(kept)Rr=null;const lim=Math.round(f*sa);if(lim<a){a=lim;d[k]=S.line[0];d[k+1]=S.line[1];d[k+2]=S.line[2];if(hd)a=a<128?0:255;d[k+3]=a;continue}}
+  if(hd)a=a<128?0:255;
   if(Rr&&a){d[k]=Rr[p*3];d[k+1]=Rr[p*3+1];d[k+2]=Rr[p*3+2]}else{d[k]=sd[k];d[k+1]=sd[k+1];d[k+2]=sd[k+2]}
   d[k+3]=a}
  return o}
@@ -407,7 +412,7 @@ function resetAll(){clearTimeout(tmr);clearTimeout(fT);
  histUI();modeUI();pgUI();gmUI();hhc();rgbDraw();hueDraw()}
 /* ---- load ---- */
 const MT={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',apng:'image/png',gif:'image/gif',webp:'image/webp',bmp:'image/bmp',avif:'image/avif'};
-async function load(file){clearTimeout(S.tm);msg('讀取中…');
+async function load(file){clearTimeout(S.tm);S.line=null;msg('讀取中…');
  const ext=(file.name.split('.').pop()||'').toLowerCase(),type=file.type||MT[ext]||'image/png',buf=await file.arrayBuffer(),fr=[];let note='';
  if(window.ImageDecoder&&/gif|png|webp/.test(type))try{const dc=new ImageDecoder({data:buf,type});await dc.tracks.ready;await dc.completed;const n=dc.tracks.selectedTrack.frameCount;
   for(let i=0;i<n;i++){const{image}=await dc.decode({frameIndex:i}),c=new OffscreenCanvas(image.displayWidth,image.displayHeight),x=c.getContext('2d');x.drawImage(image,0,0);fr.push({d:x.getImageData(0,0,c.width,c.height),ms:Math.max(20,(image.duration||100000)/1000)});image.close()}}catch(e){fr.length=0}
@@ -415,7 +420,7 @@ async function load(file){clearTimeout(S.tm);msg('讀取中…');
   if(/gif|png|webp/.test(type))note='（此瀏覽器無法解析動畫，只讀入第一格；請改用新版 Chrome / Edge / Safari 以編輯動態圖）'}catch(e){return msg('無法讀取這個檔案。',1)}
  resetAll();
  Object.assign(S,{fr,w:fr[0].d.width,h:fr[0].d.height,cur:0,name:file.name.replace(/\.[^.]+$/,''),ov:[],A:[],A2:[],P0:[],F:[],FB:[],OB:[],PR:[],SMc:[],cache:[],z:1,play:1});
- S.seeds=[];S.keys=[cutGuessBg(fr[0].d.data,S.w,S.h)];S.crop={x:0,y:0,w:S.w,h:S.h};S.k=1;
+ S.seeds=[];S.keys=[cutGuessBg(fr[0].d.data,S.w,S.h)];detectLine();S.crop={x:0,y:0,w:S.w,h:S.h};S.k=1;
  $('#drop').classList.add('hide');$('#fbar').classList.toggle('hide',fr.length<2);$('#fs').max=fr.length-1;$('#fs').value=0;
  if(fr.length>1&&$('#fmt').value==='png')$('#fmt').value='gif';
  labels();syncCrop(1);center();draw();fmtUI();msg(S.w+'×'+S.h+' px，'+fr.length+' 影格 '+note,!!note);tick()}
@@ -434,17 +439,41 @@ let dR=0;const sched=()=>{if(!dR)dR=requestAnimationFrame(()=>{dR=0;draw()})};
 /* 只重算筆刷經過的區塊 */
 function patch(i,rc){delete S.F[i];const o=S.P0[i];if(!o){delete S.cache[i];return}proc0(i,rc,o);const c=S.cache[i];if(!c)return;
  const[x0,y0,x1,y1]=rc,W=x1-x0+1,H=y1-y0+1,n=new ImageData(W,H);for(let y=0;y<H;y++){const k=((y0+y)*S.w+x0)*4;n.data.set(o.data.subarray(k,k+W*4),y*W*4)}adj(n.data);c.getContext('2d').putImageData(n,x0,y0)}
-function paint(p,from){const R=+$('#br').value/2/sc(),v=S.tool==='erase'?($('#soft').checked?3:1):2,st=S.st;if(!st)return;
- const q=from||p,dx=p.x-q.x,dy=p.y-q.y,len2=dx*dx+dy*dy;
+/* 線稿顏色：取畫面中最暗的那批像素的中位數 */
+function detectLine(){const d=S.fr[S.cur].d.data,H=new Uint32Array(256),L=k=>(d[k]*3+d[k+1]*6+d[k+2])/10|0;let n=0;
+ for(let k=0;k<d.length;k+=4)if(d[k+3]>127){H[L(k)]++;n++}
+ let t=0,c=0;while(t<255&&(c+=H[t])<n*.03)t++;
+ const ch=[[],[],[]];for(let k=0;k<d.length;k+=4)if(d[k+3]>127&&L(k)<=t)for(let j=0;j<3;j++)ch[j].push(d[k+j]);
+ S.line=ch.map(a=>a.sort((x,y)=>x-y)[a.length>>1]||0);$('#lc').value=hex(S.line)}
+const dist=(d,k,c)=>Math.hypot(d[k]-c[0],d[k+1]-c[1],d[k+2]-c[2]);
+/* 下筆處取樣要擦的顏色；點到線上時不取樣，拖到線外才開始 */
+function sampleAt(p){const X=Math.floor(p.x),Y=Math.floor(p.y);if(X<0||Y<0||X>=S.w||Y>=S.h)return null;
+ const d=S.fr[S.cur].d.data,k=(Y*S.w+X)*4;if(d[k+3]<8||dist(d,k,S.line)<20)return null;
+ const c=avgAt(d,X,Y),g=Math.hypot(c[0]-S.line[0],c[1]-S.line[1],c[2]-S.line[2]);return g<20?null:c}
+/* 智慧擦除：像取樣色→擦掉；像線稿→保留；兩者之間的抗鋸齒→按比例半透明。ov 值 10~255＝剩餘不透明度 */
+function smartErase(i,hit,o,x0,y0,x1,y1,C){const d=S.fr[i].d.data,w=S.w,L=S.line,v=[C[0]-L[0],C[1]-L[1],C[2]-L[2]],g2=v[0]**2+v[1]**2+v[2]**2,
+ tol=Math.min(+$('#btol').value,Math.sqrt(g2)*.7);
+ const core=q=>{const k=q*4,s=dist(d,k,C);return s<=tol&&s<dist(d,k,L)};
+ const near=q=>{const x=q%w,y=(q-x)/w;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const xx=x+dx,yy=y+dy;if(xx>=0&&yy>=0&&xx<w&&yy<S.h&&core(yy*w+xx))return true}return false};
+ for(const q of hit){const k=q*4;let f=1;
+  if(core(q))f=0;
+  else{const a=d[k]-L[0],b=d[k+1]-L[1],c=d[k+2]-L[2],t=(a*v[0]+b*v[1]+c*v[2])/g2;
+   if(t>.2&&t<1.15&&Math.hypot(a-t*v[0],b-t*v[1],c-t*v[2])<=tol&&near(q))f=t>.8?0:1-t}
+  if(f>=1)continue;const val=10+Math.round(f*245),old=o[q];
+  if(old!==1)o[q]=old>=10?Math.min(old,val):val}}
+function paint(p,from){const R=+$('#br').value/2/sc(),smart=S.tool==='erase'&&$('#soft').checked,v=S.tool==='erase'?1:2,st=S.st;if(!st)return;
+ let q=from||p;
+ if(smart&&!st.c){st.c=sampleAt(p);if(!st.c)return sched();q=p}
+ const dx=p.x-q.x,dy=p.y-q.y,len2=dx*dx+dy*dy;
  const x0=Math.max(0,Math.floor(Math.min(p.x,q.x)-R)),x1=Math.min(S.w-1,Math.ceil(Math.max(p.x,q.x)+R)),y0=Math.max(0,Math.floor(Math.min(p.y,q.y)-R)),y1=Math.min(S.h-1,Math.ceil(Math.max(p.y,q.y)+R));
  if(x0>x1||y0>y1)return sched();
  const hit=[];for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const t=len2?cl(((x-q.x)*dx+(y-q.y)*dy)/len2,0,1):0;if((x-q.x-t*dx)**2+(y-q.y-t*dy)**2<=R*R)hit.push(y*S.w+x)}
  if(!hit.length)return sched();
- for(const[i]of st.old){const o=S.ov[i]||(S.ov[i]=new Uint8Array(S.w*S.h));for(const k of hit)o[k]=v;patch(i,[x0,y0,x1,y1])}
+ for(const[i]of st.old){const o=S.ov[i]||(S.ov[i]=new Uint8Array(S.w*S.h));if(smart)smartErase(i,hit,o,x0,y0,x1,y1,st.c);else for(const k of hit)o[k]=v;patch(i,[x0,y0,x1,y1])}
  const r=st.rc;st.rc=r?[Math.min(r[0],x0),Math.min(r[1],y0),Math.max(r[2],x1),Math.max(r[3],y1)]:[x0,y0,x1,y1];sched()}
 const HS={u:[],r:[]};
 function histUI(){$('#undo').disabled=!HS.u.length;$('#redo').disabled=!HS.r.length}
-function strokeStart(ix){S.st={t:Date.now(),rc:null,old:new Map(ix.map(i=>[i,S.ov[i]?S.ov[i].slice():new Uint8Array(S.w*S.h)]))}}
+function strokeStart(ix){if(!S.line)detectLine();S.st={t:Date.now(),rc:null,old:new Map(ix.map(i=>[i,S.ov[i]?S.ov[i].slice():new Uint8Array(S.w*S.h)]))}}
 function cut(a,[x0,y0,x1,y1]){const W=x1-x0+1,o=new Uint8Array(W*(y1-y0+1));if(a)for(let y=y0;y<=y1;y++)o.set(a.subarray(y*S.w+x0,y*S.w+x1+1),(y-y0)*W);return o}
 function strokeEnd(){const st=S.st;S.st=null;if(!st||!st.rc)return;
  const fr=[...st.old].map(([i,old])=>({i,a:cut(old,st.rc),b:cut(S.ov[i],st.rc)})).filter(f=>f.a.some((v,k)=>v!==f.b[k]));
@@ -487,12 +516,14 @@ cv.onpointermove=e=>{if(S.pp.has(e.pointerId))S.pp.set(e.pointerId,{x:e.clientX,
 cv.onpointerup=cv.onpointerleave=cv.onpointercancel=e=>{if(S.drag&&S.drag.t==='paint')strokeEnd();S.pp.delete(e.pointerId);if(S.pp.size<2)S.pz=null;S.drag=null;S.mx=-1e4;if(S.tool==='erase'||S.tool==='restore')draw()};
 cv.onwheel=e=>{e.preventDefault();if(!S.fr.length)return;const p=pt(e),f=e.deltaY<0?1.15:1/1.15;if(S.tool==='img')return scaleImg(S.k*(e.deltaY<0?1.05:1/1.05),p.sx,p.sy);const z=cl(S.z*f,ZMIN,40);if(z===S.z)return;S.z=z;const s=sc();S.ox=p.sx-p.x*s;S.oy=p.sy-p.y*s;if(z===1)center();draw()};
 addEventListener('resize',()=>{center();draw()});
+$('#lc').oninput=e=>{S.line=[1,3,5].map(i=>parseInt(e.target.value.substr(i,2),16));refresh(true)};
+$('#lca').onclick=()=>{if(S.fr.length){detectLine();refresh(true)}};
 $('#kc').oninput=e=>{const v=e.target.value,c=[1,3,5].map(i=>parseInt(v.substr(i,2),16));if($('#multi').checked)S.keys[S.keys.length-1]=c;else S.keys=[c];soon()};
 $('#smart').onclick=()=>{if(!S.fr.length)return;const r=smartKeys(S.fr[S.cur].d.data,S.w,S.h);S.keys=r.keys;$('#tol').value=r.tol;$('#prot').checked=true;pgUI();$('#multi').checked=true;$('#contig').checked=true;$('#cmode').value='rgb';modeUI();soon();msg('智慧取樣：由外往內找到 '+S.keys.length+' 層背景色，並啟用「只去外圍相連背景」。若多去了，點上方色塊即可移除；漏的顏色用💧補吸。')};
 $('#clrseed').onclick=()=>{S.seeds=[];soon()};
 $('#auto').onclick=()=>{S.keys=[cutGuessBg(S.fr[S.cur].d.data,S.w,S.h)];soon()};
 $('#rbr').onclick=()=>{const ix=S.ov.map((o,i)=>o?i:-1).filter(i=>i>=0);if(!ix.length)return;strokeStart(ix);S.st.rc=[0,0,S.w-1,S.h-1];S.ov=[];strokeEnd();refresh(1)};
-['tol','er','fe','soft','contig','hard','cuton','hw','sm','sp','prot','at','eg','pg','gt','ns'].forEach(i=>$('#'+i).oninput=soon);$('#cmode').onchange=()=>{modeUI();soon()};$('#br').oninput=labels;
+['tol','er','fe','soft','contig','hard','cuton','hw','sm','sp','prot','at','eg','pg','gt','ns'].forEach(i=>$('#'+i).oninput=soon);$('#cmode').onchange=()=>{modeUI();soon()};$('#br').oninput=labels;$("#btol").oninput=labels;
 /* ---- crop fields ---- */
 const ZMIN=.15;
 const rd=v=>Math.round(v*S.k)/S.k;
