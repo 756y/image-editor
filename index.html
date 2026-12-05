@@ -566,6 +566,7 @@
         <div class="bar" id="tools">
           <button data-t="pan" class="on">✋ 移動/縮放</button
           ><button data-t="crop">▣ 裁切</button
+          ><button data-t="img">🖼 框內圖片</button
           ><button data-t="pick">💧 吸色</button
           ><button data-t="erase">🧽 擦掉</button
           ><button data-t="restore">🖌 補回</button>
@@ -639,12 +640,14 @@
             <div class="hbox hide">
               <dl>
                 <dt>✋ 移動/縮放</dt>
+                <dd>拖曳平移畫面；滑鼠滾輪或手機雙指縮放畫面。</dd>
+                <dt>🖼 框內圖片</dt>
                 <dd>
-                  拖曳平移畫面；滑鼠滾輪或手機雙指縮放。雙指縮放在任何工具下都能用。
+                  裁切框固定不動，拖曳移動框內的圖片；滑鼠滾輪、雙指或滑桿調整圖片大小。輸出的框尺寸不變，沒蓋到的地方是透明。僅用於「只留範圍內」模式。
                 </dd>
                 <dt>▣ 裁切</dt>
                 <dd>
-                  在圖上拖曳畫出範圍，拖四個角調整大小，拖方框內部移動位置。
+                  拖四角或四邊調整大小，拖方框內部移動，在框外拖曳畫新框。方框可以超出圖片，超出的部分輸出為透明。畫面空間不夠時，用滾輪或雙指把畫面縮小。靠近圖片邊緣或中心時會自動吸附。
                 </dd>
                 <dt>模式：只留範圍內</dt>
                 <dd>把方框外面整個裁掉，輸出尺寸＝方框大小。</dd>
@@ -686,15 +689,28 @@
                   <option>9:16</option>
                   <option value="img">同原圖</option>
                 </select></label
-              ><span></span>
-              <label>x<input type="number" id="cx" min="0" /></label
-              ><label>y<input type="number" id="cy" min="0" /></label
+              ><span></span> <label>x<input type="number" id="cx" /></label
+              ><label>y<input type="number" id="cy" /></label
               ><label>寬<input type="number" id="cw" min="1" /></label
               ><label>高<input type="number" id="ch" min="1" /></label>
             </div>
+            <label class="r"
+              >框內圖片大小<input
+                type="range"
+                id="ik"
+                min="10"
+                max="400"
+                value="100"
+                data-u="%" /><b></b
+            ></label>
             <div class="bar" style="margin-top: 6px">
-              <button id="cfull">重設為整張</button
-              ><span class="hint">切到「▣ 裁切」後在圖上拖曳</span>
+              <button type="button" id="fit">圖片完整放入</button
+              ><button type="button" id="fill">圖片填滿框</button
+              ><button type="button" id="mid">圖片置中</button
+              ><button type="button" id="cfull">重設為整張</button
+              ><span class="hint"
+                >「▣ 裁切」調整框；「🖼 框內圖片」移動、縮放圖片</span
+              >
             </div>
           </details>
           <details open>
@@ -1236,12 +1252,7 @@
                   id="mk"
                   min="0"
                   placeholder="不限" /></label
-              ><label
-                ><input
-                  type="checkbox"
-                  id="trim"
-                  checked
-                />自動裁掉透明邊</label
+              ><label><input type="checkbox" id="trim" />自動裁掉透明邊</label
               ><label id="jr"
                 >JPG 底色<input type="color" id="jc" value="#ffffff"
               /></label>
@@ -2190,6 +2201,7 @@
         A: [],
         cache: [],
         crop: { x: 0, y: 0, w: 1, h: 1 },
+        k: 1,
         z: 1,
         ox: 0,
         oy: 0,
@@ -2374,15 +2386,18 @@
         const c = S.crop,
           e = $("#cs").value === "ell",
           m = $("#cm").value;
-        if (S.tool === "crop" || m !== "in" || c.w < S.w || c.h < S.h) {
-          ctx.save();
-          ctx.fillStyle = "rgba(0,0,0,.5)";
-          ctx.beginPath();
-          if (m !== "hole") ctx.rect(S.ox, S.oy, S.w * s, S.h * s);
+        if (S.tool === "crop" || S.tool === "img" || m !== "in" || !isFull()) {
           const X = S.ox + c.x * s,
             Y = S.oy + c.y * s,
             W = c.w * s,
             H = c.h * s;
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(S.ox, S.oy, S.w * s, S.h * s);
+          ctx.clip();
+          ctx.fillStyle = "rgba(0,0,0,.5)";
+          ctx.beginPath();
+          if (m !== "hole") ctx.rect(S.ox, S.oy, S.w * s, S.h * s);
           e
             ? ctx.ellipse(X + W / 2, Y + H / 2, W / 2, H / 2, 0, 0, 7)
             : ctx.rect(X, Y, W, H);
@@ -2390,19 +2405,23 @@
           ctx.restore();
           ctx.strokeStyle = "#2f6bff";
           ctx.lineWidth = 2;
+          if (e) {
+            shape(ctx, X, Y, W, H, 1);
+            ctx.stroke();
+            ctx.setLineDash([5, 4]);
+          }
           shape(ctx, X, Y, W, H, 0);
           ctx.stroke();
+          ctx.setLineDash([]);
           ctx.fillStyle = "#fff";
           if (S.tool === "crop")
-            [
-              [X, Y],
-              [X + W, Y],
-              [X, Y + H],
-              [X + W, Y + H],
-            ].forEach(([a, b]) => {
-              ctx.fillRect(a - 5, b - 5, 10, 10);
-              ctx.strokeRect(a - 5, b - 5, 10, 10);
-            });
+            [0, 0.5, 1].forEach((u) =>
+              [0, 0.5, 1].forEach((v) => {
+                if (u === 0.5 && v === 0.5) return;
+                ctx.fillRect(X + W * u - 5, Y + H * v - 5, 10, 10);
+                ctx.strokeRect(X + W * u - 5, Y + H * v - 5, 10, 10);
+              }),
+            );
         }
         if ((S.tool === "erase" || S.tool === "restore") && S.mx > -1e3) {
           ctx.beginPath();
@@ -2574,6 +2593,7 @@
         S.seeds = [];
         S.keys = [cutGuessBg(fr[0].d.data, S.w, S.h)];
         S.crop = { x: 0, y: 0, w: S.w, h: S.h };
+        S.k = 1;
         $("#drop").classList.add("hide");
         $("#fbar").classList.toggle("hide", fr.length < 2);
         $("#fs").max = fr.length - 1;
@@ -2626,6 +2646,7 @@
         (b) =>
           (b.onclick = () => {
             S.tool = b.dataset.t;
+            if (S.tool === "img") needIn();
             $$("#tools [data-t]").forEach((x) =>
               x.classList.toggle("on", x === b),
             );
@@ -2634,9 +2655,11 @@
                 ? "grab"
                 : S.tool === "crop"
                   ? "crosshair"
-                  : S.tool === "pick"
-                    ? "copy"
-                    : "none";
+                  : S.tool === "img"
+                    ? "move"
+                    : S.tool === "pick"
+                      ? "copy"
+                      : "none";
             draw();
           }),
       );
@@ -2848,7 +2871,15 @@
           const m = mid(),
             s = sc();
           S.drag = null;
-          S.pz = { z: S.z, d: m.d, ix: (m.x - S.ox) / s, iy: (m.y - S.oy) / s };
+          S.pz = {
+            z: S.z,
+            d: m.d,
+            ix: (m.x - S.ox) / s,
+            iy: (m.y - S.oy) / s,
+            k: S.k,
+            x: m.x,
+            y: m.y,
+          };
           return;
         }
         if (S.pp.size > 2) return;
@@ -2867,20 +2898,37 @@
           } else S.keys = $("#multi").checked ? [...S.keys, c] : [c];
           S.drag = { t: "pk", px: p.x, py: p.y };
           soon();
-        } else if (t === "crop") {
+        } else if (t === "img")
+          S.drag = { t: "img", x: e.clientX, y: e.clientY };
+        else if (t === "crop") {
           const s = sc(),
-            n = (x, y) => Math.hypot((x - c.x) * s, (y - c.y) * s) < 14,
             R = c.x + c.w,
-            B = c.y + c.h;
-          let a = null;
-          if (n(c.x, c.y)) a = [R, B];
-          else if (n(R, c.y)) a = [c.x, B];
-          else if (n(c.x, B)) a = [R, c.y];
-          else if (n(R, B)) a = [c.x, c.y];
-          if (a) S.drag = { t: "rs", a };
+            B = c.y + c.h,
+            tl = 14 / s,
+            nl = Math.abs(p.x - c.x) < tl,
+            nr = Math.abs(p.x - R) < tl,
+            nt = Math.abs(p.y - c.y) < tl,
+            nb = Math.abs(p.y - B) < tl,
+            inX = p.x > c.x - tl && p.x < R + tl,
+            inY = p.y > c.y - tl && p.y < B + tl;
+          const hx =
+              inY && (nl || nr)
+                ? Math.abs(p.x - c.x) < Math.abs(p.x - R)
+                  ? -1
+                  : 1
+                : 0,
+            hy =
+              inX && (nt || nb)
+                ? Math.abs(p.y - c.y) < Math.abs(p.y - B)
+                  ? -1
+                  : 1
+                : 0;
+          if (hx && hy)
+            S.drag = { t: "rs", a: [hx < 0 ? R : c.x, hy < 0 ? B : c.y] };
+          else if (hx || hy) S.drag = { t: "ed", hx, hy, o: { ...c } };
           else if (p.x > c.x && p.x < R && p.y > c.y && p.y < B)
             S.drag = { t: "mv", dx: p.x - c.x, dy: p.y - c.y };
-          else S.drag = { t: "rs", a: [cl(p.x, 0, S.w), cl(p.y, 0, S.h)] };
+          else S.drag = { t: "rs", a: [snap(p.x, S.w), snap(p.y, S.h)] };
         } else {
           strokeStart($("#allf").checked ? S.fr.map((_, i) => i) : [S.cur]);
           S.drag = { t: "paint", last: p };
@@ -2892,7 +2940,14 @@
           S.pp.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (S.pp.size === 2 && S.pz) {
           const m = mid();
-          S.z = cl((S.pz.z * m.d) / S.pz.d, 1, 40);
+          if (S.tool === "img") {
+            moveImg(m.x - S.pz.x, m.y - S.pz.y);
+            S.pz.x = m.x;
+            S.pz.y = m.y;
+            scaleImg((S.pz.k * m.d) / S.pz.d, m.x, m.y);
+            return;
+          }
+          S.z = cl((S.pz.z * m.d) / S.pz.d, ZMIN, 40);
           const s = sc();
           S.ox = m.x - S.pz.ix * s;
           S.oy = m.y - S.pz.iy * s;
@@ -2949,36 +3004,56 @@
         } else if (d.t === "paint") {
           paint(p, d.last);
           d.last = p;
+        } else if (d.t === "img") {
+          moveImg(e.clientX - d.x, e.clientY - d.y);
+          d.x = e.clientX;
+          d.y = e.clientY;
         } else if (d.t === "mv") {
           const c = S.crop;
-          c.x = Math.round(cl(p.x - d.dx, 0, S.w - c.w));
-          c.y = Math.round(cl(p.y - d.dy, 0, S.h - c.h));
+          c.x = rd(snapBox(p.x - d.dx, c.w, S.w));
+          c.y = rd(snapBox(p.y - d.dy, c.h, S.h));
           syncCrop();
           draw();
+        } else if (d.t === "ed") {
+          const o = d.o,
+            r = rat(),
+            min = 1 / S.k;
+          let x0 = o.x,
+            y0 = o.y,
+            x1 = o.x + o.w,
+            y1 = o.y + o.h;
+          if (d.hx < 0) x0 = Math.min(snap(p.x, S.w), x1 - min);
+          if (d.hx > 0) x1 = Math.max(snap(p.x, S.w), x0 + min);
+          if (d.hy < 0) y0 = Math.min(snap(p.y, S.h), y1 - min);
+          if (d.hy > 0) y1 = Math.max(snap(p.y, S.h), y0 + min);
+          let w = x1 - x0,
+            h = y1 - y0;
+          if (r) {
+            if (d.hx) {
+              h = w / r;
+              y0 = o.y + (o.h - h) / 2;
+            } else {
+              w = h * r;
+              x0 = o.x + (o.w - w) / 2;
+            }
+          }
+          setBox(x0, y0, w, h);
         } else if (d.t === "rs") {
           const [ax, ay] = d.a,
             r = rat();
-          let x = cl(p.x, 0, S.w),
-            y = cl(p.y, 0, S.h);
+          let x = snap(p.x, S.w),
+            y = snap(p.y, S.h);
           if (r) {
-            let w = Math.abs(x - ax),
+            const w = Math.abs(x - ax),
               h = w / r;
             y = ay + (y < ay ? -h : h);
-            if (y > S.h || y < 0) {
-              y = cl(y, 0, S.h);
-              h = Math.abs(y - ay);
-              w = h * r;
-              x = ax + (x < ax ? -w : w);
-            }
           }
-          S.crop = {
-            x: Math.round(Math.min(ax, x)),
-            y: Math.round(Math.min(ay, y)),
-            w: Math.max(1, Math.round(Math.abs(x - ax))),
-            h: Math.max(1, Math.round(Math.abs(y - ay))),
-          };
-          syncCrop();
-          draw();
+          setBox(
+            Math.min(ax, x),
+            Math.min(ay, y),
+            Math.abs(x - ax),
+            Math.abs(y - ay),
+          );
         }
       };
       cv.onpointerup =
@@ -2996,8 +3071,10 @@
         e.preventDefault();
         if (!S.fr.length) return;
         const p = pt(e),
-          f = e.deltaY < 0 ? 1.15 : 1 / 1.15,
-          z = cl(S.z * f, 1, 40);
+          f = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+        if (S.tool === "img")
+          return scaleImg(S.k * (e.deltaY < 0 ? 1.05 : 1 / 1.05), p.sx, p.sy);
+        const z = cl(S.z * f, ZMIN, 40);
         if (z === S.z) return;
         S.z = z;
         const s = sc();
@@ -3074,44 +3151,181 @@
       };
       $("#br").oninput = labels;
       /* ---- crop fields ---- */
-      function baseSize() {
+      const ZMIN = 0.15;
+      const rd = (v) => Math.round(v * S.k) / S.k;
+      const fw = () => Math.max(1, Math.round(S.crop.w * S.k)),
+        fh = () => Math.max(1, Math.round(S.crop.h * S.k));
+      const isFull = () => {
         const c = S.crop;
-        return $("#cm").value === "in" ? [c.w, c.h] : [S.w, S.h];
+        return S.k === 1 && !c.x && !c.y && c.w === S.w && c.h === S.h;
+      };
+      /* 靠近圖片邊緣／中心時吸附 */
+      function snap(v, max) {
+        const t = 7 / sc();
+        for (const q of [0, max / 2, max]) if (Math.abs(v - q) < t) return q;
+        return v;
       }
-      function syncCrop(sz) {
+      function snapBox(v, len, max) {
+        const t = 7 / sc();
+        for (const q of [0, (max - len) / 2, max - len])
+          if (Math.abs(v - q) < t) return q;
+        return v;
+      }
+      function setBox(x, y, w, h) {
+        S.crop = {
+          x: rd(x),
+          y: rd(y),
+          w: Math.max(1 / S.k, rd(w)),
+          h: Math.max(1 / S.k, rd(h)),
+        };
+        syncCrop();
+        draw();
+      }
+      function baseSize() {
+        return $("#cm").value === "in" ? [fw(), fh()] : [S.w, S.h];
+      }
+      function cropFields() {
         const c = S.crop;
-        $("#cx").value = c.x;
-        $("#cy").value = c.y;
-        $("#cw").value = c.w;
-        $("#ch").value = c.h;
+        $("#cx").value = Math.round(c.x * S.k);
+        $("#cy").value = Math.round(c.y * S.k);
+        $("#cw").value = fw();
+        $("#ch").value = fh();
+        $("#ik").value = Math.round(S.k * 100);
+        $("#ik").parentNode.querySelector("b").textContent =
+          Math.round(S.k * 100) + "%";
+      }
+      function syncCrop() {
+        cropFields();
         const [a, b] = baseSize();
         $("#ow").value = a;
         $("#oh").value = b;
       }
+      /* 框超出畫面時，自動把畫面縮小到看得到整個框 */
+      function showBox() {
+        const c = S.crop,
+          r = stage.getBoundingClientRect(),
+          s = sc(),
+          X = S.ox + c.x * s,
+          Y = S.oy + c.y * s;
+        if (
+          X >= 0 &&
+          Y >= 0 &&
+          X + c.w * s <= r.width &&
+          Y + c.h * s <= r.height
+        )
+          return;
+        const n = Math.min(s, (r.width * 0.92) / c.w, (r.height * 0.92) / c.h);
+        S.z *= n / s;
+        S.ox = r.width / 2 - (c.x + c.w / 2) * n;
+        S.oy = r.height / 2 - (c.y + c.h / 2) * n;
+        draw();
+      }
+      function needIn() {
+        if ($("#cm").value !== "in") {
+          $("#cm").value = "in";
+          syncCrop();
+        }
+      }
+      /* 框在畫面上不動，移動圖片 */
+      function moveImg(dx, dy) {
+        const s = sc(),
+          c = S.crop;
+        S.ox += dx;
+        S.oy += dy;
+        c.x -= dx / s;
+        c.y -= dy / s;
+        cropFields();
+        draw();
+      }
+      /* 框在畫面上不動，以 (px,py) 為中心縮放圖片；框的輸出像素尺寸不變 */
+      function scaleImg(k, px, py) {
+        k = cl(k, 0.05, 20);
+        const c = S.crop,
+          s = sc(),
+          f = k / S.k,
+          X = S.ox + c.x * s,
+          Y = S.oy + c.y * s,
+          u = (px - S.ox) / s,
+          v = (py - S.oy) / s;
+        S.z *= f;
+        const n = sc();
+        S.ox = px - u * n;
+        S.oy = py - v * n;
+        S.k = k;
+        c.w /= f;
+        c.h /= f;
+        c.x = (X - S.ox) / n;
+        c.y = (Y - S.oy) / n;
+        cropFields();
+        draw();
+      }
+      const boxMid = () => {
+        const c = S.crop,
+          s = sc();
+        return [S.ox + (c.x + c.w / 2) * s, S.oy + (c.y + c.h / 2) * s];
+      };
+      function centerImg() {
+        const c = S.crop,
+          s = sc();
+        moveImg((c.x + c.w / 2 - S.w / 2) * s, (c.y + c.h / 2 - S.h / 2) * s);
+      }
+      $("#ik").oninput = (e) => {
+        if (!S.fr.length) return;
+        needIn();
+        scaleImg(+e.target.value / 100, ...boxMid());
+      };
+      function fitImg(fill) {
+        if (!S.fr.length) return;
+        needIn();
+        scaleImg(
+          (fill ? Math.max : Math.min)(fw() / S.w, fh() / S.h),
+          ...boxMid(),
+        );
+        centerImg();
+      }
+      $("#fit").onclick = () => fitImg(0);
+      $("#fill").onclick = () => fitImg(1);
+      $("#mid").onclick = () => {
+        if (S.fr.length) {
+          needIn();
+          centerImg();
+        }
+      };
       ["cx", "cy", "cw", "ch"].forEach(
         (i) =>
-          ($("#" + i).oninput = () => {
-            const c = S.crop;
-            c.w = cl(+$("#cw").value || 1, 1, S.w);
-            c.h = cl(+$("#ch").value || 1, 1, S.h);
-            c.x = cl(+$("#cx").value || 0, 0, S.w - c.w);
-            c.y = cl(+$("#cy").value || 0, 0, S.h - c.h);
-            syncCrop();
-            draw();
+          ($("#" + i).onchange = () => {
+            if (!S.fr.length) return;
+            const k = S.k,
+              v = (id, d) => {
+                const n = parseFloat($(id).value);
+                return Number.isFinite(n) ? n : d;
+              };
+            let w = cl(v("#cw", fw()), 1, 16384),
+              h = cl(v("#ch", fh()), 1, 16384);
+            const r = rat();
+            if (r) {
+              if (i === "cw") h = w / r;
+              if (i === "ch") w = h * r;
+            }
+            setBox(v("#cx", 0) / k, v("#cy", 0) / k, w / k, h / k);
+            showBox();
           }),
       );
       $("#cfull").onclick = () => {
         S.crop = { x: 0, y: 0, w: S.w, h: S.h };
+        S.k = 1;
+        S.z = 1;
+        center();
         syncCrop();
         draw();
       };
       ["cm", "cs", "cr"].forEach(
         (i) =>
           ($("#" + i).onchange = () => {
+            if (i === "cm" && $("#cm").value !== "in") S.k = 1;
             if (i === "cr" && rat()) {
               const c = S.crop;
-              c.h = Math.min(S.h - c.y, Math.round(c.w / rat()));
-              c.w = Math.round(c.h * rat());
+              c.h = rd(c.w / rat());
             }
             syncCrop();
             draw();
@@ -3448,13 +3662,18 @@
           b = document.createElement("canvas"),
           x = b.getContext("2d");
         if (m === "in") {
-          b.width = c.w;
-          b.height = c.h;
+          const W = fw(),
+            H = fh();
+          b.width = W;
+          b.height = H;
           if (e) {
-            shape(x, 0, 0, c.w, c.h, 1);
+            shape(x, 0, 0, W, H, 1);
             x.clip();
           }
-          x.drawImage(src, -c.x, -c.y);
+          x.imageSmoothingEnabled = !$("#nn").checked;
+          x.imageSmoothingQuality = "high";
+          x.scale(S.k, S.k);
+          x.drawImage(src, -c.x, -c.y, S.w, S.h);
         } else {
           b.width = S.w;
           b.height = S.h;
