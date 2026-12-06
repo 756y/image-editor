@@ -139,6 +139,7 @@ body.mfx #stage{pointer-events:none}
 </div></details>
 <details open id="fxp"><summary><span>④ 動畫加工</span><button type="button" class="ib" aria-label="說明" title="說明">i</button></summary><div class="hbox hide"><p class="hint">特效在「色彩調整 → 裁切」之後、輸出之前套用，只有輸出成 GIF／APNG／WebP（可動）時才會生效；靜態圖也可以用特效變成動圖。</p><dl>
 <dt>啟用特效／即時預覽</dt><dd>勾選任何特效或拖動任何拉桿，就會自動啟用，上方主畫面直接播放加工結果。要回去調整裁切、去背，點上方「✂ 去背／裁切」分頁即可，那邊看到的是未加工的畫面；輸出時兩邊的設定都會套用。</dd>
+<dt>裁切時機</dt><dd>先裁切，再做動畫（原本）：動畫用裁切後的圖去運算，所以上下彈跳、左右晃動時，邊緣會露出透明。先做動畫，再裁切：動畫用整張圖運算，每一格做完才套上裁切範圍，把裁切框放在動作範圍內側，就不會露出空白。幅度的百分比以整張圖尺寸計算。三種裁切模式（裁掉外面／外面透明／裡面挖空）都適用。</dd>
 <dt>播放速度</dt><dd>讓原本的 GIF／APNG 變慢或變快。100% 是原速，50% 慢一半，200% 快一倍。</dd>
 <dt>固定影格率</dt><dd>不勾＝沿用原本的影格時間；勾選＝重新取樣成你指定的 fps（每秒幾格）。fps 越高越滑順、檔案越大。最高 60 fps。但 GIF 格式本身最高約 50 fps（瀏覽器限制），要 60 fps 請輸出 APNG 或 WebP（可動）。</dd>
 <dt>長度（秒）</dt><dd>留空＝動圖用原本長度（會跟著速度改變）、靜態圖用 2 秒。填數字可以直接指定整段動畫多長。</dd>
@@ -150,6 +151,7 @@ body.mfx #stage{pointer-events:none}
 <dt>左右晃動／上下彈跳／淡入淡出／水平翻轉／波浪扭曲／色相循環／閃白</dt><dd>其他常用動態效果，可以同時勾選多個疊加。</dd>
 </dl></div>
 <label class="ck"><input type="checkbox" id="fxon">啟用動畫加工（輸出可動格式時套用）</label>
+<div class="g2"><label style="grid-column:1/-1">裁切時機<select id="fxcp"><option value="pre">先裁切，再做動畫（原本）</option><option value="post">先做動畫，再裁切</option></select></label></div>
 <p class="hint" id="fxh"></p>
 <details class="sub" open><summary><span>速度與影格</span></summary>
 <label class="r"><span>播放速度</span><input type="range" id="fxsp" min="10" max="500" value="100" data-u="%"><b></b></label>
@@ -851,10 +853,13 @@ async function encGIF(cs,ms,pr=()=>{}){[cs,ms]=gifRs(cs,ms);const W=cs[0].width,
   pr(.2+.8*(f+1)/nf,'編碼 GIF '+(f+1)+' / '+nf);await yld()}
  o.push(new Uint8Array([0x3B]));return new Blob([cat(o)],{type:'image/gif'})}
 /* ---- pipeline ---- */
-function cropC(i){const c=S.crop,m=$('#cm').value,e=$('#cs').value==='ell',src=getRes(i),b=document.createElement('canvas'),x=b.getContext('2d');
- if(m==='in'){const W=fw(),H=fh();b.width=W;b.height=H;if(e){shape(x,0,0,W,H,1);x.clip()}x.imageSmoothingEnabled=!$('#nn').checked;x.imageSmoothingQuality='high';x.scale(S.k,S.k);x.drawImage(src,-c.x,-c.y,S.w,S.h)}
- else{b.width=S.w;b.height=S.h;if(m==='keep'){shape(x,c.x,c.y,c.w,c.h,e);x.clip();x.drawImage(src,0,0)}else{x.drawImage(src,0,0);x.globalCompositeOperation='destination-out';shape(x,c.x,c.y,c.w,c.h,e);x.fill()}}
+function cropC(i,src0){const c=S.crop,m=$('#cm').value,e=$('#cs').value==='ell',src=src0||getRes(i),b=document.createElement('canvas'),x=b.getContext('2d'),sx=src.width/S.w,sy=src.height/S.h;
+ if(m==='in'){const W=Math.max(1,Math.round(fw()*sx)),H=Math.max(1,Math.round(fh()*sy));b.width=W;b.height=H;if(e){shape(x,0,0,W,H,1);x.clip()}x.imageSmoothingEnabled=!$('#nn').checked;x.imageSmoothingQuality='high';x.scale(S.k*sx,S.k*sy);x.drawImage(src,-c.x,-c.y,S.w,S.h)}
+ else{b.width=src.width;b.height=src.height;if(m==='keep'){shape(x,c.x*sx,c.y*sy,c.w*sx,c.h*sy,e);x.clip();x.drawImage(src,0,0)}else{x.drawImage(src,0,0);x.globalCompositeOperation='destination-out';shape(x,c.x*sx,c.y*sy,c.w*sx,c.h*sy,e);x.fill()}}
  return b}
+/* 「先動畫再裁切」：來源改用整張圖（可依 ps 縮小），特效跑完才逐格套裁切 */
+const fxPost=c=>!!(c&&c.on&&c.cp==='post');
+function fullC(i,ps){const src=getRes(i);if(ps>=1)return src;const o=document.createElement('canvas');o.width=Math.max(1,Math.round(S.w*ps));o.height=Math.max(1,Math.round(S.h*ps));const g=o.getContext('2d');g.imageSmoothingEnabled=!$('#nn').checked;g.imageSmoothingQuality='high';g.drawImage(src,0,0,o.width,o.height);return o}
 /* ===== 輸出：進度條、影格暫存、檔案上限（優先縮小尺寸，不壓畫質） ===== */
 const fmtSize=n=>{const U=['B','KB','MB','GB'];let i=0,v=n;while(v>=1000&&i<3){v/=1024;i++}return(i?v.toFixed(i===1?1:2):Math.round(v))+' '+U[i]};
 const limitBytes=()=>(+$('#mk').value||0)*($('#mku').value==='MB'?1048576:1024);
@@ -886,12 +891,13 @@ async function exStage1(f,an,pr,ps=1){
  const c=an?fxCfg():null,ok=!S.fast,
   sig=[S.lt,an?'A':S.cur,JSON.stringify(S.crop),$('#cm').value,$('#cs').value,S.k,fw(),fh(),$('#nn').checked,$('#trim').checked,c?JSON.stringify(c):'',ids.join(',')].join('|');
  if(ok&&EX.s1&&EX.s1.sig===sig&&EX.s1.ps>=ps-1e-6){pr(1,'沿用已處理好的影格…');return EX.s1}
- const hasFx=!!(an&&c.on),a1=hasFx?.5:.8;let bs=[],ms=ix.map(i=>S.fr[i].ms),px=1,py=1;
- for(let j=0;j<n;j++){let b=cropC(ix[j]);
+ const hasFx=!!(an&&c.on),post=hasFx&&fxPost(c),a1=hasFx?.5:.8;let bs=[],ms=ix.map(i=>S.fr[i].ms),px=1,py=1;
+ for(let j=0;j<n;j++){if(post){bs.push(fullC(ix[j],ps));if(!j){px=bs[0].width/S.w;py=bs[0].height/S.h}pr(.15+(a1-.15)*(j+1)/n,'準備影格 '+(j+1)+' / '+n);await yld();continue}let b=cropC(ix[j]);
   if(ps<1){const Wp=Math.max(1,Math.round(b.width*ps)),Hp=Math.max(1,Math.round(b.height*ps)),o=document.createElement('canvas');o.width=Wp;o.height=Hp;const g=o.getContext('2d');
    g.imageSmoothingEnabled=!$('#nn').checked;g.imageSmoothingQuality='high';g.drawImage(b,0,0,Wp,Hp);if(!j){px=Wp/b.width;py=Hp/b.height}b=o}
   bs.push(b);pr(.15+(a1-.15)*(j+1)/n,'裁切影格 '+(j+1)+' / '+n);await yld()}
- if(hasFx){const r=await fxApplyA(bs,ms,an,(p,t)=>pr(.5+.35*p,t));bs=r[0];ms=r[1]}
+ if(hasFx){const r=await fxApplyA(bs,ms,an,(p,t)=>pr(.5+.35*p,t));bs=r[0];ms=r[1]
+  if(post){const o=[];for(let j=0;j<bs.length;j++){o.push(cropC(0,bs[j]));if(!(j%8)){pr(.85+.1*(j+1)/bs.length,'套用裁切 '+(j+1)+' / '+bs.length);await yld()}}bs=o;const[bw0,bh0]=baseSize();px=bs[0].width/bw0;py=bs[0].height/bh0}}
  const tb=$('#trim').checked?await bboxA(bs,(p,t)=>pr(.85+.15*p,t)):null,s1={sig,bs,ms,tb,px,py,ps:px,bytes:bs.length*bs[0].width*bs[0].height*4};
  if(ok)EX.s1=s1;return s1}
 /* 階段二：縮放到輸出尺寸＋編碼。k＝額外縮小比例（檔案上限用）。同樣的設定直接取暫存 */
@@ -1017,7 +1023,7 @@ $$('.ib').forEach(b=>b.addEventListener('click',e=>{e.preventDefault();e.stopPro
 const pgUI=()=>$('.pgr').classList.toggle('hide',!$('#prot').checked);$('#prot').addEventListener('change',pgUI);pgUI();
 
 /* ===== 輸出前特效（旋轉／局部放大縮小／速度／影格率／其他）＋主畫面即時預覽 ===== */
-const fxCfg=force=>{const v=id=>+$('#'+id).value,k=id=>$('#'+id).checked;return{on:!!force||k('fxon'),sp:Math.max(.1,v('fxsp')/100),fix:k('fxfix'),fps:v('fxfps'),dur:+$('#fxdur').value||0,dir:$('#fxdir').value,hz:v('fxhz')||1,
+const fxCfg=force=>{const v=id=>+$('#'+id).value,k=id=>$('#'+id).checked;return{on:!!force||k('fxon'),cp:$('#fxcp').value,sp:Math.max(.1,v('fxsp')/100),fix:k('fxfix'),fps:v('fxfps'),dur:+$('#fxdur').value||0,dir:$('#fxdir').value,hz:v('fxhz')||1,
  rot:k('fxrot'),rm:$('#fxrm').value,ra:v('fxra'),rf:k('fxrf'),zs:k('fxzs'),za:v('fxza'),
  lens:k('fxlen'),lm:$('#fxlm').value,lr:v('fxlr'),ls:v('fxls'),lx:v('fxlx'),ly:v('fxly'),lo:k('fxlo'),
  sh:k('fxsh'),sa:v('fxsa'),bn:k('fxbn'),ba:v('fxba'),fd:k('fxfd'),da:v('fxda'),fl:k('fxfl'),wv:k('fxwv'),wa:v('fxwa'),hu:k('fxhu'),fs:k('fxfs'),fa:v('fxfa')}};
@@ -1097,6 +1103,7 @@ const fxLv={raf:0,m:null,t0:0,k:-1,sig:'',ssig:'',src:null,cv:null,bump:0,on:0};
 const fxIds=new WeakMap();let fxIdN=0;const fxId=o=>{if(!o)return 0;let v=fxIds.get(o);if(!v)fxIds.set(o,v=++fxIdN);return v};
 function fxLiveStop(){cancelAnimationFrame(fxLv.raf);fxLv.raf=0;fxLv.m=null;fxLv.on=0;fxLv.sig='';fxLv.ssig='';fxLv.src=null;if(fxLv.cv)fxLv.cv.classList.add('hide');$('#cv').style.visibility=''}
 function fxLiveSrc(){const r=stage.getBoundingClientRect(),d=devicePixelRatio||1,tw=r.width*d,th=r.height*d,nn=$('#nn').checked,cache=[];
+ if($('#fxcp').value==='post'){const[bw,bh]=baseSize(),k=nn?1:Math.min(1,tw/bw,th/bh);return i=>cache[i]||(cache[i]=fullC(i,k))}
  return i=>cache[i]||(cache[i]=(()=>{const b=cropC(i),k=nn?1:Math.min(1,tw/b.width,th/b.height);if(k>=1)return b;
   const o=document.createElement('canvas');o.width=Math.max(1,Math.round(b.width*k));o.height=Math.max(1,Math.round(b.height*k));const g=o.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(b,0,0,o.width,o.height);return o})())}
 function fxLoop(now){fxLv.raf=requestAnimationFrame(fxLoop);const m=fxLv.m;if(!m)return;
@@ -1109,7 +1116,7 @@ function fxLoop(now){fxLv.raf=requestAnimationFrame(fxLoop);const m=fxLv.m;if(!m
 function fxPoll(){const c=fxCfg();
  if(MODE!=='fx'||!S.fr.length||!fxActive(c)){if(fxLv.on)fxLiveStop();return}
  const r=stage.getBoundingClientRect(),
-  ss=[S.lt,S.fr.length,S.w,S.h,fxId(S.cache),fxId(S.F),fxId(S.P0),fxId(S.ov),JSON.stringify(S.crop),$('#cm').value,$('#cs').value,S.k,$('#nn').checked,Math.round(r.width),Math.round(r.height),fxLv.bump].join('|'),
+  ss=[S.lt,S.fr.length,S.w,S.h,fxId(S.cache),fxId(S.F),fxId(S.P0),fxId(S.ov),JSON.stringify(S.crop),$('#cm').value,$('#cs').value,S.k,$('#nn').checked,$('#fxcp').value,Math.round(r.width),Math.round(r.height),fxLv.bump].join('|'),
   sig=JSON.stringify(c)+'#'+ss;
  if(sig===fxLv.sig)return;
  if(S.pend||S.loading||S.fast||!S.fr.every((_,i)=>ready(i)))return;   /* 去背還在計算：等算完再更新預覽 */
@@ -1117,7 +1124,9 @@ function fxPoll(){const c=fxCfg();
  try{if(!fxLv.cv){const e=document.createElement('canvas');e.id='fxlive';e.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2';stage.appendChild(e);fxLv.cv=e}
   /* 來源影格只在畫面／裁切／去背改變時重建；拖拉特效拉桿時沿用，才不會卡 */
   if(!fxLv.src||fxLv.ssig!==ss){fxLv.src=fxLiveSrc();fxLv.ssig=ss}
-  const ms=S.fr.map(f=>f.ms),m=fxMake(S.fr.length,fxLv.src,ms,c,$('#nn').checked);m.tot=m.om.reduce((a,b)=>a+b,0)||1;
+  const ms=S.fr.map(f=>f.ms),m=fxMake(S.fr.length,fxLv.src,ms,c,$('#nn').checked);
+  if(fxPost(c)){const g0=m.get;m.get=k=>cropC(0,g0(k))}
+  m.tot=m.om.reduce((a,b)=>a+b,0)||1;
   /* 調整參數時保留目前播放的相位，動畫不會每次都跳回第一格（這就是以前拖拉桿會「定住」的原因） */
   const now=performance.now(),ph=fxLv.m&&fxLv.m.tot?((now-fxLv.t0)%fxLv.m.tot)/fxLv.m.tot:0;
   fxLv.m=m;fxLv.t0=now-ph*m.tot;fxLv.k=-1;fxLv.on=1;fxLv.cv.classList.remove('hide');$('#cv').style.visibility='hidden';
