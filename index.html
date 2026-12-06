@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>圖片編輯器｜裁切・去背・輸出</title><link rel="icon" type="image/gif" href="img/CheckTime.gif"><link rel="apple-touch-icon" href="img/CheckTime.gif">
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>圖片編輯器</title><link rel="icon" type="image/gif" href="img/CheckTime.gif"><link rel="apple-touch-icon" href="img/CheckTime.gif">
 <style>
 :root{--bg:#f4f5f7;--p:#fff;--ink:#1c1e24;--m:#666;--l:#d8dbe2;--a:#2f6bff;--w:#b45309}
 @media(prefers-color-scheme:dark){:root{--bg:#16181d;--p:#20232b;--ink:#eceef3;--m:#9aa0ae;--l:#383c48;--a:#6c95ff;--w:#fbbf24}}
@@ -60,23 +60,28 @@ label.r>span{grid-area:n}label.r>b{grid-area:v}label.r>input{grid-area:i;width:1
 h4{margin:14px 0 6px;font-size:13px;color:var(--a);border-top:1px solid var(--l);padding-top:10px}
 .g2{row-gap:8px}.la{margin-top:4px}#cmode{width:100%}label.ck:has(#cmode){display:block}
 details.sub{border:1px solid var(--l);border-radius:8px;padding:0 10px;margin:10px 0}details.sub:last-child{border:1px solid var(--l)}details.sub>summary{font-weight:400}
-#tools{display:flex;flex-direction:column;gap:6px}.tg,.tg2,.pv{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.pv{margin-left:auto;gap:4px}.tg button{white-space:nowrap}
-@media(max-width:820px){#tools{overflow:visible}.tg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.tg button{padding:4px 2px;font-size:13px;min-height:38px}
+#tools{display:flex;flex-direction:column;gap:6px}.tg,.tg2,.pv{display:flex;flex-wrap:nowrap;gap:6px;align-items:center}.pv{margin-left:auto;gap:4px}.tg button{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:6px 12px}.tg button svg,.hb svg{display:block}
+@media(max-width:820px){#tools{overflow:visible}.tg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;width:100%}.tg button{flex-direction:column;gap:2px;width:100%;min-width:0;padding:4px 0;min-height:46px;font-size:11px;line-height:1.1}.hb{padding:3px 10px}
 .tg2{flex-wrap:nowrap;gap:4px}.tg2 button{min-height:34px;padding:3px 8px;font-size:13px}.pv{gap:3px;flex-wrap:nowrap}.pv button{padding:3px 7px}.pv .hint{display:none}#stage{height:34vh;min-height:200px}#fbar button{min-height:34px;padding:2px 10px}.col:first-child{gap:5px}}
-</style></head><body>
-<header><h1>圖片編輯器・裁切／去背／輸出</h1>
-<input type="file" id="file" accept="image/*,.apng,.webp,.gif,.bmp,.avif" hidden><button class="pri" id="pick">選擇檔案</button><span class="hint">支援 JPG・JPEG・PNG・GIF・APNG・WebP（含動態）；也可直接拖進畫面</span></header>
-<main><div class="col"><div id="tools"><div class="tg"><button data-t="pan" class="on">✋ 移動/縮放</button><button data-t="crop">▣ 裁切</button><button data-t="img">🖼 框內圖片</button><button data-t="pick">💧 吸色</button><button data-t="erase">🧽 擦掉</button><button data-t="restore">🖌 補回</button><button data-t="wall">✏️ 封口線</button></div><div class="tg2"><button type="button" id="undo" class="hb" title="撤銷（Ctrl+Z）" aria-label="撤銷"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 4 9l5 5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>撤銷</button><button type="button" id="redo" class="hb" title="返回（Ctrl+Y）" aria-label="返回"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform:scaleX(-1)"><path d="M9 4 4 9l5 5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>返回</button><span class="pv"><span class="hint">底色</span><button data-pv="">▦</button><button data-pv="w">白</button><button data-pv="k">黑</button><button data-pv="g">灰</button><button data-pv="r">紅</button></span></div></div>
+
+#mdsel{font-weight:700}
+body.mcut #fxp{display:none!important}
+body.mfx .cutp,body.mfx #tools .tg,body.mfx #undo,body.mfx #redo{display:none!important}
+body.mfx #stage{pointer-events:none}
+</style></head><body class="mcut">
+<header><h1>圖片編輯器</h1><select id="mdsel" aria-label="工作區"><option value="cut">✂ 去背／裁切</option><option value="fx">✨ 動畫加工</option></select>
+<input type="file" id="file" accept="image/*,.apng,.webp,.gif,.bmp,.avif" hidden><button class="pri" id="pick">選擇檔案</button></header>
+<main><div class="col"><div id="tools"><div class="tg"><button type="button" data-t="pan" class="on" title="移動／縮放" aria-label="移動／縮放"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg></button><button type="button" data-t="crop" title="裁切" aria-label="裁切"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14"/></svg></button><button type="button" data-t="img" title="框內圖片" aria-label="框內圖片"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></button><button type="button" data-t="pick" title="吸色" aria-label="吸色"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></svg></button><button type="button" data-t="erase" title="擦掉" aria-label="擦掉"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg></button><button type="button" data-t="restore" title="補回" aria-label="補回"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.06 11.9 8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/></svg></button><button type="button" data-t="wall" title="封口筆" aria-label="封口筆"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M6.5 17.5 17.5 6.5"/></svg></button></div><div class="tg2"><button type="button" id="undo" class="hb" title="撤銷（Ctrl+Z）" aria-label="撤銷"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 4 9l5 5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button><button type="button" id="redo" class="hb" title="返回（Ctrl+Y）" aria-label="返回"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform:scaleX(-1)"><path d="M9 4 4 9l5 5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button><span class="pv"><span class="hint">底色</span><button data-pv="">▦</button><button data-pv="w">白</button><button data-pv="k">黑</button><button data-pv="g">灰</button><button data-pv="r">紅</button></span></div></div>
 <div id="stage"><canvas id="cv"></canvas><div id="drop">把圖片拖到這裡，或按「選擇檔案」</div><div id="bbar"></div><div id="busy" class="hide"><i class="spin"></i><span id="bt">計算中…</span></div></div>
 <div id="fbar" class="hide"><button id="play">⏸</button><input type="range" id="fs" min="0" value="0"><span id="fl"></span></div><div id="msg"></div></div>
 <div class="col"><div class="panel" style="flex:1">
-<details open><summary><span>① 裁切範圍</span><button type="button" class="ib" aria-label="說明" title="說明">i</button></summary><div class="hbox hide"><dl><dt>✋ 移動/縮放</dt><dd>拖曳平移畫面；滑鼠滾輪或手機雙指縮放畫面。</dd><dt>🖼 框內圖片</dt><dd>裁切框固定不動，拖曳移動框內的圖片；滑鼠滾輪、雙指或滑桿調整圖片大小。輸出的框尺寸不變，沒蓋到的地方是透明。僅用於「裁掉外面」模式。</dd><dt>▣ 裁切</dt><dd>拖四角或四邊調整大小，拖方框內部移動，在框外拖曳畫新框。方框可以超出圖片，超出的部分輸出為透明。畫面空間不夠時，用滾輪或雙指把畫面縮小。靠近圖片邊緣或中心時會自動吸附。</dd><dt>模式：裁掉外面</dt><dd>把方框外面整個裁掉，輸出尺寸＝方框大小。</dd><dt>模式：外面透明</dt><dd>保留方框內的畫面，方框外變透明，整張尺寸不變。</dd><dt>模式：裡面挖空</dt><dd>相反：方框內變透明，方框外保留，尺寸不變。</dd><dt>形狀</dt><dd>矩形或橢圓（正圓請搭配 1:1 比例）。</dd><dt>比例</dt><dd>拖曳時鎖定寬高比；「同原圖」＝和整張圖相同比例。</dd><dt>x、y、寬、高</dt><dd>用像素精確輸入方框的左上角位置與大小。</dd><dt>重設為整張</dt><dd>方框回到整張圖。</dd></dl></div>
+<details open class="cutp"><summary><span>① 裁切範圍</span><button type="button" class="ib" aria-label="說明" title="說明">i</button></summary><div class="hbox hide"><dl><dt>✋ 移動/縮放</dt><dd>拖曳平移畫面；滑鼠滾輪或手機雙指縮放畫面。</dd><dt>🖼 框內圖片</dt><dd>裁切框固定不動，拖曳移動框內的圖片；滑鼠滾輪、雙指或滑桿調整圖片大小。輸出的框尺寸不變，沒蓋到的地方是透明。僅用於「裁掉外面」模式。</dd><dt>▣ 裁切</dt><dd>拖四角或四邊調整大小，拖方框內部移動，在框外拖曳畫新框。方框可以超出圖片，超出的部分輸出為透明。畫面空間不夠時，用滾輪或雙指把畫面縮小。靠近圖片邊緣或中心時會自動吸附。</dd><dt>模式：裁掉外面</dt><dd>把方框外面整個裁掉，輸出尺寸＝方框大小。</dd><dt>模式：外面透明</dt><dd>保留方框內的畫面，方框外變透明，整張尺寸不變。</dd><dt>模式：裡面挖空</dt><dd>相反：方框內變透明，方框外保留，尺寸不變。</dd><dt>形狀</dt><dd>矩形或橢圓（正圓請搭配 1:1 比例）。</dd><dt>比例</dt><dd>拖曳時鎖定寬高比；「同原圖」＝和整張圖相同比例。</dd><dt>x、y、寬、高</dt><dd>用像素精確輸入方框的左上角位置與大小。</dd><dt>重設為整張</dt><dd>方框回到整張圖。</dd></dl></div>
 <div class="g2"><label>模式<select id="cm"><option value="in">裁掉外面</option><option value="keep">外面透明</option><option value="hole">裡面挖空</option></select></label>
 <label>形狀<select id="cs"><option value="rect">矩形</option><option value="ell">橢圓</option></select></label>
 <label>比例<select id="cr"><option value="0">自由</option><option>1:1</option><option>4:3</option><option>3:4</option><option>16:9</option><option>9:16</option><option value="img">同原圖</option></select></label><span></span>
 <label>x<input type="number" id="cx"></label><label>y<input type="number" id="cy"></label><label>寬<input type="number" id="cw" min="1"></label><label>高<input type="number" id="ch" min="1"></label></div>
 <label class="r"><span>圖片大小</span><input type="range" id="ik" min="10" max="400" value="100" data-u="%"><b></b></label><div class="bar" style="margin-top:6px"><button type="button" id="fit">圖片完整放入</button><button type="button" id="fill">圖片填滿框</button><button type="button" id="mid">圖片置中</button><button type="button" id="cfull">重設為整張</button></div></details>
-<details open><summary><span>② 去背</span><button type="button" class="ib" aria-label="說明" title="說明">i</button></summary><div class="hbox hide"><dl><dt>💧 吸色</dt><dd>點圖上的任一點，把該點顏色設為「背景色」，並立即重新去背。</dd><dt>🧽 擦掉／🖌 補回</dt><dd>用筆刷手動把某處擦成透明，或把被誤去掉的地方補回原圖。優先於自動去背的結果。</dd><dt>預覽底色</dt><dd>只影響畫面上看到的底色（棋盤＝透明、白、黑、灰、紅），不會寫進輸出檔，方便檢查邊緣有沒有殘色。</dd><dt>啟用去背</dt><dd>取消勾選就不做任何去背，保留原圖。</dd><dt>背景色／自動取樣四角</dt><dd>要被去掉的顏色。「自動取樣」從四個角落猜；也可用色盤或「💧 吸色」指定。</dd><dt>容許誤差</dt><dd>和背景色差多少以內都算背景。越大去得越多（也越容易傷到主體），JPG 有壓縮雜訊時要調高。</dd><dt>邊緣收縮</dt><dd>把去背範圍往主體內推進幾像素，用來切掉殘留的背景色白邊。</dd><dt>羽化</dt><dd>讓邊緣由透明漸變到不透明，數值越大越柔。</dd><dt>筆刷大小</dt><dd>擦掉／補回的筆刷直徑（螢幕像素）。</dd><dt>半透明去色</dt><dd>邊緣像素是「主體色混背景色」時，反推還原主體色並產生半透明，可消除光暈或白邊。陰影、玻璃類效果建議開著。</dd><dt>只去外圍相連背景</dt><dd>只去掉「從圖片邊緣連進來、夠大塊」的背景；人物衣服、頭髮、輪廓線裡面就算有同色（例如黑外套 vs 黑框）也一定保留。細線不會被當成背景的通道；兩種背景色交界的灰階雜色會一起去掉。不勾選則整張圖所有相近色都去掉。</dd><dt>硬邊（無半透明）</dt><dd>把半透明一律改為全透明或全不透明，適合像素圖或要輸出 GIF。</dd><dt>筆刷套用全部影格</dt><dd>動態圖用：勾選時，擦掉／補回會同一位置套用到每一格；取消則只改目前這一格。</dd><dt>✨ 智慧取樣</dt><dd>由外往內逐層找背景色（例如黑框→框內灰底），只收「去掉後確實有一大塊面積」的顏色。吸色時取周圍相近色的平均，GIF 抖色也準。</dd><dt>吸色時加入清單（多色去背）</dt><dd>勾選後，每吸一個顏色就加入背景色清單（上方色塊）；不勾選則每次取代。點色塊可移除。適合背景有兩種以上顏色，或有漸層、陰影的圖。</dd><dt>判斷方式：顏色距離</dt><dd>用顏色接近程度判斷背景，適用大多數圖片。</dd><dt>判斷方式：色相（綠幕／藍幕）</dt><dd>只看「顏色種類」，不管明暗，所以綠幕上深淺不一的綠都能去掉；開啟「半透明去色」還會順便去除主體邊緣的綠色反光。需要先吸到背景色。</dd><dt>色相寬度</dt><dd>（色相模式）和背景色相差幾度以內都算背景，越大去得越多。</dd><dt>最低飽和度</dt><dd>（色相模式）太灰、太淡的顏色不算背景，用來保護主體裡的白、灰、黑。</dd><dt>黑白灰容許誤差</dt><dd>（色相模式）背景色若吸到黑、白、灰這類沒有色相的顏色，會改用顏色距離比對，這個數值就是容許誤差，越大去得越多。</dd><dt>雜訊平滑（顆粒背景）</dt><dd>判斷「是不是背景」前先把圖輕微模糊，背景有顆粒雜訊（噴點）時，不會留下一點一點的殘渣。只影響判斷，不會把主體變模糊。通常 1～3。</dd><dt>漸層背景</dt><dd>判斷方式選「漸層背景」，用💧在背景上點一下，會沿著沒有線條、顏色平緩變化的區域擴張，碰到線條就停。平坦度越大擴張越遠，漏進主體時調小。適合背景是漸層、又和主體顏色很接近的圖。線條旁的暈圈也會一起去掉。</dd><dt>邊緣強化（去白邊）</dt><dd>沿著去掉的背景邊緣，把殘留的白邊／背景色邊還原成半透明（去污染）。0＝關閉，白邊明顯就調大，通常 2～4。線條內被保護的區域不受影響。</dd><dt>🛡 保護主體／主體補縫</dt><dd>自動找出中央主體，並把「線條圍起來的內部」也一起保護，所以人物是白色、背景也是白色時，線條內的白色不會被吸色去掉。線條有缺口、內部被去掉時把「主體補縫」調大；背景角落（例如髮絲縫隙）殘留白塊時調小。</dd><dt>清除雜點</dt><dd>去背後，把面積小於這個像素數的零星小碎塊清掉。0＝不清除。</dd><dt>判斷方式：線稿（白色角色）</dt><dd>把「線稿顏色」當成牆，牆外全部清掉（不分顏色，不用吸色），牆內保留。適合白色背景＋白色角色。</dd><dt>缺口封閉／線條判定</dt><dd>線稿模式用。缺口封閉：自動堵住線條上的小缺口。線條判定：顏色和線稿顏色多接近才算線。</dd><dt>✏️ 封口線／清除封口線</dt><dd>線稿模式用。在大缺口（例如身體被畫面切掉的下緣）畫一筆把它接起來，所有影格共用。</dd><dt>半透明去色與筆刷</dt><dd>勾選時，筆刷只擦「下筆那一點的顏色」，請從要擦的色塊上開始塗；換另一種顏色時放開再點一次。取消勾選則整塊擦成全透明。</dd><dt>🪄 整塊清除</dt><dd>搭配「擦掉」（預設開啟）：在筆刷圈住的範圍內找最多的顏色，把相連的同色色塊整塊清掉，不必點得很準；按住拖曳可連續清。筆刷大小就是點選範圍。取消勾選則改為一般塗抹擦除。</dd><dt>筆刷容差</dt><dd>多接近下筆顏色才會擦掉。沒擦乾淨就調高，吃到線就調低。</dd><dt>🔒 線稿顏色／自動偵測</dt><dd>筆刷擦除時要保留的線條顏色，線稿模式也用它當牆。</dd><dt>清除筆刷痕跡</dt><dd>清掉所有手動擦掉／補回，回到純自動去背結果。</dd></dl></div>
+<details open class="cutp"><summary><span>② 去背</span><button type="button" class="ib" aria-label="說明" title="說明">i</button></summary><div class="hbox hide"><dl><dt>💧 吸色</dt><dd>點圖上的任一點，把該點顏色設為「背景色」，並立即重新去背。</dd><dt>🧽 擦掉／🖌 補回</dt><dd>用筆刷手動把某處擦成透明，或把被誤去掉的地方補回原圖。優先於自動去背的結果。</dd><dt>預覽底色</dt><dd>只影響畫面上看到的底色（棋盤＝透明、白、黑、灰、紅），不會寫進輸出檔，方便檢查邊緣有沒有殘色。</dd><dt>啟用去背</dt><dd>取消勾選就不做任何去背，保留原圖。</dd><dt>背景色／自動取樣四角</dt><dd>要被去掉的顏色。「自動取樣」從四個角落猜；也可用色盤或「💧 吸色」指定。</dd><dt>容許誤差</dt><dd>和背景色差多少以內都算背景。越大去得越多（也越容易傷到主體），JPG 有壓縮雜訊時要調高。</dd><dt>邊緣收縮</dt><dd>把去背範圍往主體內推進幾像素，用來切掉殘留的背景色白邊。</dd><dt>羽化</dt><dd>讓邊緣由透明漸變到不透明，數值越大越柔。</dd><dt>筆刷大小</dt><dd>擦掉／補回的筆刷直徑（螢幕像素）。</dd><dt>半透明去色</dt><dd>邊緣像素是「主體色混背景色」時，反推還原主體色並產生半透明，可消除光暈或白邊。陰影、玻璃類效果建議開著。</dd><dt>只去外圍相連背景</dt><dd>只去掉「從圖片邊緣連進來、夠大塊」的背景；人物衣服、頭髮、輪廓線裡面就算有同色（例如黑外套 vs 黑框）也一定保留。細線不會被當成背景的通道；兩種背景色交界的灰階雜色會一起去掉。不勾選則整張圖所有相近色都去掉。</dd><dt>硬邊（無半透明）</dt><dd>把半透明一律改為全透明或全不透明，適合像素圖或要輸出 GIF。</dd><dt>筆刷套用全部影格</dt><dd>動態圖用：勾選時，擦掉／補回會同一位置套用到每一格；取消則只改目前這一格。</dd><dt>✨ 智慧取樣</dt><dd>由外往內逐層找背景色（例如黑框→框內灰底），只收「去掉後確實有一大塊面積」的顏色。吸色時取周圍相近色的平均，GIF 抖色也準。</dd><dt>吸色時加入清單（多色去背）</dt><dd>勾選後，每吸一個顏色就加入背景色清單（上方色塊）；不勾選則每次取代。點色塊可移除。適合背景有兩種以上顏色，或有漸層、陰影的圖。</dd><dt>判斷方式：顏色距離</dt><dd>用顏色接近程度判斷背景，適用大多數圖片。</dd><dt>判斷方式：色相（綠幕／藍幕）</dt><dd>只看「顏色種類」，不管明暗，所以綠幕上深淺不一的綠都能去掉；開啟「半透明去色」還會順便去除主體邊緣的綠色反光。需要先吸到背景色。</dd><dt>色相寬度</dt><dd>（色相模式）和背景色相差幾度以內都算背景，越大去得越多。</dd><dt>最低飽和度</dt><dd>（色相模式）太灰、太淡的顏色不算背景，用來保護主體裡的白、灰、黑。</dd><dt>黑白灰容許誤差</dt><dd>（色相模式）背景色若吸到黑、白、灰這類沒有色相的顏色，會改用顏色距離比對，這個數值就是容許誤差，越大去得越多。</dd><dt>雜訊平滑（顆粒背景）</dt><dd>判斷「是不是背景」前先把圖輕微模糊，背景有顆粒雜訊（噴點）時，不會留下一點一點的殘渣。只影響判斷，不會把主體變模糊。通常 1～3。</dd><dt>漸層背景</dt><dd>判斷方式選「漸層背景」，用💧在背景上點一下，會沿著沒有線條、顏色平緩變化的區域擴張，碰到線條就停。平坦度越大擴張越遠，漏進主體時調小。適合背景是漸層、又和主體顏色很接近的圖。線條旁的暈圈也會一起去掉。</dd><dt>邊緣強化（去白邊）</dt><dd>沿著去掉的背景邊緣，把殘留的白邊／背景色邊還原成半透明（去污染）。0＝關閉，白邊明顯就調大，通常 2～4。線條內被保護的區域不受影響。</dd><dt>🛡 保護主體／主體補縫</dt><dd>自動找出中央主體，並把「線條圍起來的內部」也一起保護，所以人物是白色、背景也是白色時，線條內的白色不會被吸色去掉。線條有缺口、內部被去掉時把「主體補縫」調大；背景角落（例如髮絲縫隙）殘留白塊時調小。</dd><dt>清除雜點</dt><dd>去背後，把面積小於這個像素數的零星小碎塊清掉。0＝不清除。</dd><dt>判斷方式：線稿（白色角色）</dt><dd>把「線稿顏色」當成牆，牆外全部清掉（不分顏色，不用吸色），牆內保留。適合白色背景＋白色角色。</dd><dt>缺口封閉／線條判定</dt><dd>線稿模式用。缺口封閉：自動堵住線條上的小缺口。線條判定：顏色和線稿顏色多接近才算線。</dd><dt>✏️ 封口線／清除封口線</dt><dd>線稿模式用。在大缺口（例如身體被畫面切掉的下緣）畫一筆把它接起來，所有影格共用。</dd><dt>半透明去色與筆刷</dt><dd>勾選時，筆刷只擦「下筆那一點的顏色」，請從要擦的色塊上開始塗；換另一種顏色時放開再點一次。取消勾選則整塊擦成全透明。</dd><dt>🪄 整塊清除</dt><dd>搭配「擦掉」（預設開啟）：在筆刷圈住的範圍內找最多的顏色，把相連的同色色塊整塊清掉，不必點得很準；按住拖曳可連續清。筆刷大小就是點選範圍。取消勾選則改為一般塗抹擦除。</dd><dt>筆刷容差</dt><dd>多接近下筆顏色才會擦掉。沒擦乾淨就調高，吃到線就調低。</dd><dt>🔒 線稿顏色／自動偵測</dt><dd>筆刷擦除時要保留的線條顏色，線稿模式也用它當牆。</dd><dt>清除筆刷痕跡</dt><dd>清掉所有手動擦掉／補回，回到純自動去背結果。</dd></dl></div>
 <label class="ck"><input type="checkbox" id="cuton" checked>啟用去背</label>
 <h4>背景色</h4>
 <div class="bar"> <span id="chips"></span><input type="color" id="kc"><button id="auto">自動取樣四角</button></div>
@@ -107,7 +112,7 @@ details.sub{border:1px solid var(--l);border-radius:8px;padding:0 10px;margin:10
 <label class="r"><span>筆刷容差</span><input type="range" id="btol" min="8" max="90" value="32" data-u=""><b></b><small>沒擦乾淨調高，吃到線調低</small></label>
 <div class="bar"><label>🔒 線稿顏色 <input type="color" id="lc" value="#000000"></label><button type="button" id="lca">自動偵測</button></div>
 <div class="bar" style="margin-top:6px"><button id="rbr">清除筆刷痕跡</button></div></details>
-<details open><summary><span>③ 色彩調整</span><button type="button" class="ib" aria-label="說明" title="說明">i</button></summary><div class="hbox hide"><dl><dt>RGB 曲線</dt><dd>橫軸是原本的亮度（左黑右白），縱軸是調整後的亮度，對角線＝不變。往上拉變亮、往下壓變暗，S 形增加對比。「紅／綠／藍」分別調單一色頻，可做偏色；「全部」調整體明暗。點空白處新增控制點，拖曳移動，快速點兩下刪除。四種調色可同時啟用，依序套用：RGB 曲線 → 色相/飽和度 → 色相曲線 → 漸層對應。</dd><dt>色相/飽和度（HSL）</dt><dd>在繪圖軟體裡通常叫「色相／飽和度」。色相＝整張圖的顏色整體轉動（藍變紫、紅、黃、綠…）；飽和度＝鮮豔程度，-100 變灰階；明度＝整體明暗。</dd><dt>色相曲線</dt><dd>橫軸是原本的顏色，縱軸是變成的顏色。拉動某一段就只把那個顏色換成另一個顏色，其他顏色不動，例如把藍色那段拉到紅色，天空會變紅但皮膚不變。</dd><dt>漸層對應</dt><dd>在繪圖軟體裡叫「漸層對應（Gradient Map）」。依像素亮度，把暗部到亮部換成你設定的漸層顏色，可做雙色調、復古、火焰等風格。「強度」控制和原圖的混合比例。</dd><dt>啟用／重設</dt><dd>取消「啟用」只是暫時不套用，設定仍保留。所有色彩調整只改顏色，不改透明度。</dd></dl></div>
+<details open class="cutp"><summary><span>③ 色彩調整</span><button type="button" class="ib" aria-label="說明" title="說明">i</button></summary><div class="hbox hide"><dl><dt>RGB 曲線</dt><dd>橫軸是原本的亮度（左黑右白），縱軸是調整後的亮度，對角線＝不變。往上拉變亮、往下壓變暗，S 形增加對比。「紅／綠／藍」分別調單一色頻，可做偏色；「全部」調整體明暗。點空白處新增控制點，拖曳移動，快速點兩下刪除。四種調色可同時啟用，依序套用：RGB 曲線 → 色相/飽和度 → 色相曲線 → 漸層對應。</dd><dt>色相/飽和度（HSL）</dt><dd>在繪圖軟體裡通常叫「色相／飽和度」。色相＝整張圖的顏色整體轉動（藍變紫、紅、黃、綠…）；飽和度＝鮮豔程度，-100 變灰階；明度＝整體明暗。</dd><dt>色相曲線</dt><dd>橫軸是原本的顏色，縱軸是變成的顏色。拉動某一段就只把那個顏色換成另一個顏色，其他顏色不動，例如把藍色那段拉到紅色，天空會變紅但皮膚不變。</dd><dt>漸層對應</dt><dd>在繪圖軟體裡叫「漸層對應（Gradient Map）」。依像素亮度，把暗部到亮部換成你設定的漸層顏色，可做雙色調、復古、火焰等風格。「強度」控制和原圖的混合比例。</dd><dt>啟用／重設</dt><dd>取消「啟用」只是暫時不套用，設定仍保留。所有色彩調整只改顏色，不改透明度。</dd></dl></div>
 <div class="bar" id="ctab"><button data-m="rgb" class="on">RGB 曲線</button><button data-m="hsl">色相/飽和度</button><button data-m="hue">色相曲線</button><button data-m="gm">漸層對應</button></div>
 
 <div class="cp" data-m="rgb"><label class="ck"><input type="checkbox" id="cvon" checked>啟用</label>
@@ -129,13 +134,67 @@ details.sub{border:1px solid var(--l);border-radius:8px;padding:0 10px;margin:10
 <div class="bar"><button id="gma">＋色標</button><select id="gmp"><option value="">預設…</option><option value="w">冷暖</option><option value="s">復古棕</option><option value="f">火焰</option><option value="t">青橙</option><option value="k">黑白</option></select></div>
 <label class="r"><span>強度</span><input type="range" id="gmx" min="0" max="100" value="100" data-u="%"><b></b></label>
 </div></details>
-<details open><summary><span>④ 輸出</span><button type="button" class="ib" aria-label="說明" title="說明">i</button></summary><div class="hbox hide"><p class="hint">去背 → 色彩調整 → 裁切 → （自動裁掉透明邊）→ 縮放 → 編碼輸出。動態圖的每一個影格都會依序走完整個流程，靜態圖則只有一格。</p><dl><dt>影格列（⏸／▶、滑桿）</dt><dd>動態圖才會出現。暫停後可拖滑桿逐格檢查；靜態格式只輸出目前停住的那一格。</dd><dt>PNG／JPG／WebP（靜態）</dt><dd>只輸出目前顯示的那一格。PNG 無損可透明；JPG 不支援透明，會填上「JPG 底色」；WebP 可透明、檔案較小。</dd><dt>GIF（可動）</dt><dd>輸出全部影格。透明只有「有或無」，最多 255 色，半透明會被切掉，建議開「硬邊」。</dd><dt>APNG（可動）</dt><dd>動態 PNG，無損且支援半透明，畫質最好但檔案較大。</dd><dt>WebP（可動）</dt><dd>動態 WebP，檔案小且支援半透明；需用 Chrome 或 Edge 輸出。</dd><dt>品質</dt><dd>JPG／WebP 的壓縮品質，越低檔案越小、越模糊。</dd><dt>寬、高／鎖定比例</dt><dd>最終輸出的像素尺寸；鎖定時改一邊會自動換算另一邊。</dd><dt>像素風縮放</dt><dd>縮放時不做平滑（最近鄰），像素圖放大縮小不會變糊。</dd><dt>自動裁掉透明邊</dt><dd>「透明邊」就是去背後，主體四周多出來的一圈全透明空白。勾選後輸出時會自動裁到剛好包住主體；動態圖會取所有影格的聯集，所以動畫不會抖動。勾選後，寬高欄位當成縮放比例使用，實際尺寸以輸出結果為準。</dd><dt>檔案上限 KB</dt><dd>填數字後，畫質優先：JPG／WebP 品質最低只降到 85%（或你設定的值，若更低），不夠就縮小尺寸（自動找出剛好不超過上限的最大尺寸），不會把畫質壓爛；留空＝不限。</dd></dl><p class="hint">讀取動態圖需要新版 Chrome、Edge 或 Safari；Firefox 只會讀入第一格。輸出動態 WebP 需要 Chrome 或 Edge。所有處理都在你的瀏覽器內完成，圖片不會上傳。</p></div>
+<details open id="fxp"><summary><span>④ 動畫加工</span><button type="button" class="ib" aria-label="說明" title="說明">i</button></summary><div class="hbox hide"><p class="hint">特效在「色彩調整 → 裁切」之後、輸出之前套用，只有輸出成 GIF／APNG／WebP（可動）時才會生效；靜態圖也可以用特效變成動圖。</p><dl>
+<dt>啟用特效／即時預覽</dt><dd>勾選任何特效或拖動任何拉桿，就會自動啟用，上方主畫面直接播放加工結果。要回去調整裁切、去背，點上方「✂ 去背／裁切」分頁即可，那邊看到的是未加工的畫面；輸出時兩邊的設定都會套用。</dd>
+<dt>播放速度</dt><dd>讓原本的 GIF／APNG 變慢或變快。100% 是原速，50% 慢一半，200% 快一倍。</dd>
+<dt>固定影格率</dt><dd>不勾＝沿用原本的影格時間；勾選＝重新取樣成你指定的 fps（每秒幾格）。fps 越高越滑順、檔案越大。最高 60 fps。但 GIF 格式本身最高約 50 fps（瀏覽器限制），要 60 fps 請輸出 APNG 或 WebP（可動）。</dd>
+<dt>長度（秒）</dt><dd>留空＝動圖用原本長度（會跟著速度改變）、靜態圖用 2 秒。填數字可以直接指定整段動畫多長。</dd>
+<dt>播放方向</dt><dd>順播、倒放，或來回播放（正放一次再倒放一次）。</dd>
+<dt>頻率</dt><dd>動作每秒循環幾次（Hz）。程式會自動取整數個循環，讓動畫頭尾接得起來、不會跳一下。</dd>
+<dt>旋轉</dt><dd>持續順／逆時針轉，或左右來回擺動。「完整容納」會自動縮小，轉的時候不會被切掉角。</dd>
+<dt>整體縮放</dt><dd>整張圖忽大忽小（像呼吸）。幅度是放大縮小的百分比。</dd>
+<dt>局部放大／縮小</dt><dd>像放大鏡（凸）或擠壓（凹）的鏡頭效果，只影響一個圓形區域。鏡頭強度會隨時間一收一放（放大或縮小的力道從 0 變到你設的強度再回來），也可以選兩者交替，調整位置與範圍，或讓鏡頭繞圈移動。</dd>
+<dt>左右晃動／上下彈跳／淡入淡出／水平翻轉／波浪扭曲／色相循環／閃白</dt><dd>其他常用動態效果，可以同時勾選多個疊加。</dd>
+</dl></div>
+<label class="ck"><input type="checkbox" id="fxon">啟用動畫加工（輸出可動格式時套用）</label>
+<p class="hint" id="fxh"></p>
+<details class="sub" open><summary><span>速度與影格</span></summary>
+<label class="r"><span>播放速度</span><input type="range" id="fxsp" min="10" max="500" value="100" data-u="%"><b></b></label>
+<label class="ck"><input type="checkbox" id="fxfix">固定影格率（重新取樣）</label>
+<label class="r"><span>影格率</span><input type="range" id="fxfps" min="1" max="60" value="30" data-u=" fps"><b></b></label>
+<label class="r"><span>頻率</span><input type="range" id="fxhz" min="0.1" max="10" step="0.1" value="1" data-u=" Hz"><b></b></label>
+<div class="g2"><label>長度（秒）<input type="number" id="fxdur" min="0.1" step="0.1" placeholder="自動"></label>
+<label>方向<select id="fxdir"><option value="fw">順播</option><option value="rev">倒放</option><option value="pp">來回播放</option></select></label></div>
+</details>
+<details class="sub" open><summary><span>旋轉與縮放</span></summary>
+<label class="ck"><input type="checkbox" id="fxrot">旋轉</label>
+<div class="g2"><label>方式<select id="fxrm"><option value="cw">順時針轉</option><option value="ccw">逆時針轉</option><option value="sw">左右擺動</option></select></label>
+<label><input type="checkbox" id="fxrf" checked>完整容納</label></div>
+<label class="r"><span>擺動角度</span><input type="range" id="fxra" min="1" max="180" value="30" data-u="°"><b></b></label>
+<label class="ck"><input type="checkbox" id="fxzs">整體縮放（呼吸）</label>
+<label class="r"><span>縮放幅度</span><input type="range" id="fxza" min="1" max="90" value="20" data-u="%"><b></b></label>
+</details>
+<details class="sub" open><summary><span>局部放大／縮小</span></summary>
+<label class="ck"><input type="checkbox" id="fxlen">啟用局部鏡頭</label>
+<div class="g2"><label>方式<select id="fxlm"><option value="in">局部放大</option><option value="out">局部縮小</option><option value="both">放大⇄縮小</option></select></label>
+<label><input type="checkbox" id="fxlo">繞圈移動</label></div>
+<label class="r"><span>範圍</span><input type="range" id="fxlr" min="5" max="100" value="40" data-u="%"><b></b></label>
+<label class="r"><span>強度</span><input type="range" id="fxls" min="5" max="100" value="70" data-u="%"><b></b></label>
+<label class="r"><span>位置 X</span><input type="range" id="fxlx" min="0" max="100" value="50" data-u="%"><b></b></label>
+<label class="r"><span>位置 Y</span><input type="range" id="fxly" min="0" max="100" value="50" data-u="%"><b></b></label>
+</details>
+<details class="sub"><summary><span>其他特效</span></summary>
+<label class="ck"><input type="checkbox" id="fxsh">左右晃動</label>
+<label class="r"><span>晃動幅度</span><input type="range" id="fxsa" min="1" max="50" value="10" data-u="%"><b></b></label>
+<label class="ck"><input type="checkbox" id="fxbn">上下彈跳</label>
+<label class="r"><span>彈跳高度</span><input type="range" id="fxba" min="1" max="50" value="15" data-u="%"><b></b></label>
+<label class="ck"><input type="checkbox" id="fxfd">淡入淡出</label>
+<label class="r"><span>最低不透明</span><input type="range" id="fxda" min="0" max="95" value="20" data-u="%"><b></b></label>
+<label class="ck"><input type="checkbox" id="fxfl">水平翻轉（3D 翻面）</label>
+<label class="ck"><input type="checkbox" id="fxwv">波浪扭曲</label>
+<label class="r"><span>波浪幅度</span><input type="range" id="fxwa" min="1" max="15" value="3" data-u="%"><b></b></label>
+<label class="ck"><input type="checkbox" id="fxhu">色相循環（彩虹）</label>
+<label class="ck"><input type="checkbox" id="fxfs">閃白</label>
+<label class="r"><span>閃白強度</span><input type="range" id="fxfa" min="10" max="100" value="60" data-u="%"><b></b></label>
+</details>
+</details>
+<details open><summary><span>⑤ 輸出</span><button type="button" class="ib" aria-label="說明" title="說明">i</button></summary><div class="hbox hide"><p class="hint">去背 → 色彩調整 → 裁切 → （自動裁掉透明邊）→ 縮放 → 編碼輸出。動態圖的每一個影格都會依序走完整個流程，靜態圖則只有一格。</p><dl><dt>影格列（⏸／▶、滑桿）</dt><dd>動態圖才會出現。暫停後可拖滑桿逐格檢查；靜態格式只輸出目前停住的那一格。</dd><dt>PNG／JPG／WebP（靜態）</dt><dd>只輸出目前顯示的那一格。PNG 無損可透明；JPG 不支援透明，會填上「JPG 底色」；WebP 可透明、檔案較小。</dd><dt>GIF（可動）</dt><dd>輸出全部影格。透明只有「有或無」，最多 255 色，半透明會被切掉，建議開「硬邊」。</dd><dt>APNG（可動）</dt><dd>動態 PNG，無損且支援半透明，畫質最好但檔案較大。</dd><dt>WebP（可動）</dt><dd>動態 WebP，檔案小且支援半透明；需用 Chrome 或 Edge 輸出。</dd><dt>品質</dt><dd>JPG／WebP 的壓縮品質，越低檔案越小、越模糊。</dd><dt>寬、高／鎖定比例</dt><dd>最終輸出的像素尺寸；鎖定時改一邊會自動換算另一邊。</dd><dt>像素風縮放</dt><dd>縮放時不做平滑（最近鄰），像素圖放大縮小不會變糊。</dd><dt>自動裁掉透明邊</dt><dd>「透明邊」就是去背後，主體四周多出來的一圈全透明空白。勾選後輸出時會自動裁到剛好包住主體；動態圖會取所有影格的聯集，所以動畫不會抖動。勾選後，寬高欄位當成縮放比例使用，實際尺寸以輸出結果為準。</dd><dt>檔案上限 KB</dt><dd>填數字後，畫質優先：JPG／WebP 品質最低只降到 85%（或你設定的值，若更低），不夠就縮小尺寸（自動找出剛好不超過上限的最大尺寸），不會把畫質壓爛；留空＝不限。</dd></dl><p class="hint">讀取動態圖需要新版 Chrome、Edge 或 Safari；Firefox 只會讀入第一格。輸出動態 WebP 需要 Chrome 或 Edge。所有處理都在你的瀏覽器內完成，圖片不會上傳。</p></div>
 <div class="g2"><label>格式<select id="fmt"><option value="png">PNG</option><option value="jpg">JPG</option><option value="webp">WebP（靜態）</option><option value="gif">GIF（可動）</option><option value="apng">APNG（可動）</option><option value="wa">WebP（可動）</option></select></label>
 <label id="qr">品質<input type="range" id="q" min="5" max="100" value="90"></label>
 <label>寬<input type="number" id="ow" min="1"></label><label>高<input type="number" id="oh" min="1"></label>
 <label><input type="checkbox" id="lk" checked style="width:auto">鎖定比例</label><label><input type="checkbox" id="nn" style="width:auto">像素風縮放</label>
 <label>檔案上限 KB<input type="number" id="mk" min="0" placeholder="不限"></label><label><input type="checkbox" id="trim">自動裁掉透明邊</label><label id="jr">JPG 底色<input type="color" id="jc" value="#ffffff"></label></div>
-<p class="hint" id="fh"></p><div class="bar"><button class="pri" id="go">輸出</button></div><div id="res"></div></details>
+<p class="hint" id="fh"></p><p class="hint" id="fxo"></p><div class="bar"><button class="pri" id="go">輸出</button></div><div id="res"></div></details>
 </div></div></main>
 
 <script>
@@ -750,7 +809,7 @@ function pngChunks(u){const o=[];let p=8;const d=new DataView(u.buffer,u.byteOff
 const blob=(c,t,q)=>new Promise(r=>c.toBlob(r,t,q));
 async function encAPNG(cs,ms){const ch=[];for(const c of cs)ch.push(pngChunks(new Uint8Array(await(await blob(c,'image/png')).arrayBuffer())));
  const W=cs[0].width,H=cs[0].height,o=[new Uint8Array([137,80,78,71,13,10,26,10]),pc('IHDR',ch[0].find(x=>x[0]==='IHDR')[1]),pc('acTL',u32(cs.length,0))];let sq=0;
- ch.forEach((cc,i)=>{o.push(pc('fcTL',cat([u32(sq++,W,H,0,0),u16(Math.round(ms[i]),1000),new Uint8Array([0,0])])));
+ ch.forEach((cc,i)=>{o.push(pc('fcTL',cat([u32(sq++,W,H,0,0),u16(Math.min(65535,Math.max(1,Math.round(ms[i]*10))),10000),new Uint8Array([0,0])])));
   for(const[t,d]of cc)if(t==='IDAT')o.push(i?pc('fdAT',cat([u32(sq++),d])):pc('IDAT',d))});
  o.push(pc('IEND',new Uint8Array(0)));return new Blob([cat(o)],{type:'image/png'})}
 async function encWebpA(cs,ms,q){const W=cs[0].width,H=cs[0].height,fr=[];
@@ -768,7 +827,10 @@ function lzw(px){const o=[],clr=256,eoi=257;let nx=258,bits=9,cur=0,nb=0,dict=ne
  em(clr);let p=px[0];for(let i=1;i<px.length;i++){const c=px[i],k=p*256+c,v=dict.get(k);
   if(v!==undefined)p=v;else{em(p);if(nx<4096)dict.set(k,nx++);else{em(clr);dict.clear();nx=258;bits=9}p=c}}
  em(p);em(eoi);if(nb)o.push(cur&255);return o}
-function encGIF(cs,ms){const W=cs[0].width,H=cs[0].height,ds=cs.map(c=>c.getContext('2d').getImageData(0,0,W,H).data),N=32768,cn=new Uint32Array(N),sr=new Float64Array(N),sg=new Float64Array(N),sb=new Float64Array(N);let tr=0;
+/* GIF 延遲單位是 1/100 秒，最短 2（=50fps）：影格間隔小於 20ms 時依時間軸重新取樣成 50fps，速度才不會變慢 */
+function gifRs(cs,ms){if(!ms.some(m=>m<19))return[cs,ms];const tot=ms.reduce((a,b)=>a+b,0),n=Math.max(1,Math.round(tot/20)),o=[],om=[];let f=0,acc=ms[0];
+ for(let k=0;k<n;k++){const t=(k+.5)*tot/n;while(f<cs.length-1&&acc<=t){f++;acc+=ms[f]}o.push(cs[f]);om.push(tot/n)}return[o,om]}
+function encGIF(cs,ms){[cs,ms]=gifRs(cs,ms);const W=cs[0].width,H=cs[0].height,ds=cs.map(c=>c.getContext('2d').getImageData(0,0,W,H).data),N=32768,cn=new Uint32Array(N),sr=new Float64Array(N),sg=new Float64Array(N),sb=new Float64Array(N);let tr=0;
  for(const d of ds)for(let i=0;i<d.length;i+=4){if(d[i+3]<128){tr=1;continue}const k=(d[i]>>3)<<10|(d[i+1]>>3)<<5|d[i+2]>>3;cn[k]++;sr[k]+=d[i];sg[k]+=d[i+1];sb[k]+=d[i+2]}
  const ks=[...Array(N).keys()].filter(k=>cn[k]).sort((a,b)=>cn[b]-cn[a]).slice(0,255),pal=new Uint8Array(768);
  ks.forEach((k,i)=>{pal[i*3]=sr[k]/cn[k];pal[i*3+1]=sg[k]/cn[k];pal[i*3+2]=sb[k]/cn[k]});
@@ -786,7 +848,7 @@ function cropC(i){const c=S.crop,m=$('#cm').value,e=$('#cs').value==='ell',src=g
 function bbox(bs){let x0=1e9,y0=1e9,x1=-1,y1=-1;for(const b of bs){const w=b.width,h=b.height,d=b.getContext('2d').getImageData(0,0,w,h).data;
  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(d[(y*w+x)*4+3]>8){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
  return x1<0?null:{x:x0,y:y0,w:x1-x0+1,h:y1-y0+1}}
-async function build(k,q){const f=$('#fmt').value,an=/gif|apng|wa/.test(f),ix=an?S.fr.map((_,i)=>i):[S.cur],bs=ix.map(cropC),ms=ix.map(i=>S.fr[i].ms),tb=$('#trim').checked?bbox(bs):null,
+async function build(k,q){const f=$('#fmt').value,an=/gif|apng|wa/.test(f),ix=an?S.fr.map((_,i)=>i):[S.cur],[bs,ms]=fxApply(ix.map(cropC),ix.map(i=>S.fr[i].ms),an),tb=$('#trim').checked?bbox(bs):null,
  [bw,bh]=baseSize(),fx=$('#ow').value/bw*k,fy=$('#oh').value/bh*k,sw=tb?tb.w:bs[0].width,sh=tb?tb.h:bs[0].height,W=Math.max(1,Math.round(sw*fx)),H=Math.max(1,Math.round(sh*fy));
  const cs=bs.map(b=>{const o=document.createElement('canvas');o.width=W;o.height=H;const y=o.getContext('2d');if(f==='jpg'){y.fillStyle=$('#jc').value;y.fillRect(0,0,W,H)}
   y.imageSmoothingEnabled=!$('#nn').checked;y.imageSmoothingQuality='high';tb?y.drawImage(b,tb.x,tb.y,tb.w,tb.h,0,0,W,H):y.drawImage(b,0,0,W,H);return o});
@@ -872,4 +934,132 @@ $$('.ib').forEach(b=>b.addEventListener('click',e=>{e.preventDefault();e.stopPro
  const close=()=>{m.remove();document.removeEventListener('keydown',kd)},kd=ev=>{if(ev.key==='Escape')close()};
  m.addEventListener('click',ev=>{if(ev.target===m)close()});m.querySelector('button').onclick=close;document.addEventListener('keydown',kd);document.body.appendChild(m)}));
 const pgUI=()=>$('.pgr').classList.toggle('hide',!$('#prot').checked);$('#prot').addEventListener('change',pgUI);pgUI();
+
+/* ===== 輸出前特效（旋轉／局部放大縮小／速度／影格率／其他）＋主畫面即時預覽 ===== */
+const fxCfg=force=>{const v=id=>+$('#'+id).value,k=id=>$('#'+id).checked;return{on:!!force||k('fxon'),sp:Math.max(.1,v('fxsp')/100),fix:k('fxfix'),fps:v('fxfps'),dur:+$('#fxdur').value||0,dir:$('#fxdir').value,hz:v('fxhz')||1,
+ rot:k('fxrot'),rm:$('#fxrm').value,ra:v('fxra'),rf:k('fxrf'),zs:k('fxzs'),za:v('fxza'),
+ lens:k('fxlen'),lm:$('#fxlm').value,lr:v('fxlr'),ls:v('fxls'),lx:v('fxlx'),ly:v('fxly'),lo:k('fxlo'),
+ sh:k('fxsh'),sa:v('fxsa'),bn:k('fxbn'),ba:v('fxba'),fd:k('fxfd'),da:v('fxda'),fl:k('fxfl'),wv:k('fxwv'),wa:v('fxwa'),hu:k('fxhu'),fs:k('fxfs'),fa:v('fxfa')}};
+const fxMotion=c=>c.rot||c.zs||c.lens||c.sh||c.bn||c.fd||c.fl||c.wv||c.hu||c.fs;
+const fxActive=c=>c.on&&(fxMotion(c)||c.fix||c.sp!==1||c.dir!=='fw'||c.dur>0);
+function fxPlan(n,ms,c){const T=ms.reduce((a,b)=>a+(b||100),0)||n*100,mo=fxMotion(c);
+ let D0=c.dur>0?c.dur*1000:(n===1?2000/c.sp:T/c.sp);if(c.dir==='pp'&&n>1&&!(c.dur>0))D0*=2;
+ if(!mo&&!c.fix){let idx=[...Array(n).keys()];if(c.dir==='rev')idx.reverse();else if(c.dir==='pp'&&n>2)idx=idx.concat(idx.slice(1,-1).reverse());
+  let om=idx.map(i=>Math.max(10,(ms[i]||100)/c.sp));if(c.dur>0){const t=om.reduce((a,b)=>a+b,0);om=om.map(m=>m*c.dur*1000/t)}
+  const tot=om.reduce((a,b)=>a+b,0);return{retime:1,idx,om,N:idx.length,D:tot,fps:idx.length/tot*1000,cycles:0,T}}
+ /* 動作頻率＝頻率拉桿 × 播放速度。循環數必須是整數才接得起來，所以沒指定長度時，會把整段重複 1～6 次，找出最貼近你設定頻率的組合（頻率拉桿才拉得動） */
+ const h=c.hz*c.sp;let k=1,cyc=Math.max(1,Math.round(h*D0/1000));
+ if(!(c.dur>0)&&mo){let be=1e9;for(let j=1;j<=6;j++){if(j>1&&j*D0>12000)break;const q=Math.max(1,Math.round(h*j*D0/1000)),e=Math.abs(q/(j*D0/1000)-h)/h;if(e<be-1e-9){be=e;k=j;cyc=q}if(e<.04)break}}
+ const D=D0*k,avg=T/n,fps=c.fix?c.fps:(n===1?30:cl(Math.round(1000/Math.max(10,avg)),1,60)),N=Math.max(1,Math.round(D/1000*fps));
+ return{N,D,fps,cycles:mo?cyc:0,T}}
+function fxHue(deg){const r=deg*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+ return[.213+c*.787-s*.213,.715-c*.715-s*.715,.072-c*.072+s*.928,.213-c*.213+s*.143,.715+c*.285+s*.14,.072-c*.072-s*.283,.213-c*.213-s*.787,.715-c*.715+s*.715,.072+c*.928+s*.072]}
+function fxPix(sd,W,H,c,ph,cy,nn){const out=new ImageData(W,H),o=out.data,m=Math.min(W,H),R=c.lr/100*m*.5,th=2*Math.PI*cy*ph,s=Math.sin(th),warp=c.lens||c.wv;
+ let a=0,cx=c.lx/100*W,cyy=c.ly/100*H;
+ if(c.lens){const pu=.5-.5*Math.cos(th);a=c.ls/100*.9*(c.lm==='in'?pu:c.lm==='out'?-pu:s);if(c.lo){cx+=m*.22*Math.cos(th);cyy+=m*.22*Math.sin(th)}}
+ const wa=c.wv?c.wa/100*W:0,hm=c.hu?fxHue(360*cy*ph):null,R2=R*R;let ar,rr,gg,bb;
+ const tap=(xx,yy,w)=>{if(w<=0||xx<0||yy<0||xx>=W||yy>=H)return;const i=(yy*W+xx)*4,al=sd[i+3]*w;ar+=al;rr+=sd[i]*al;gg+=sd[i+1]*al;bb+=sd[i+2]*al};
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4;
+  if(!warp){o[i]=sd[i];o[i+1]=sd[i+1];o[i+2]=sd[i+2];o[i+3]=sd[i+3]}
+  else{let X=x,Y=y;
+   if(c.lens){const dx=x-cx,dy=y-cyy,d2=dx*dx+dy*dy;if(d2<R2){const f=1-a*(1-d2/R2);X=cx+dx*f;Y=cyy+dy*f}}
+   if(c.wv)X+=wa*Math.sin(2*Math.PI*(Y/H*3+cy*ph));
+   ar=rr=gg=bb=0;
+   if(nn)tap(Math.round(X),Math.round(Y),1);
+   else{const x0=Math.floor(X),y0=Math.floor(Y),fx=X-x0,fy=Y-y0;tap(x0,y0,(1-fx)*(1-fy));tap(x0+1,y0,fx*(1-fy));tap(x0,y0+1,(1-fx)*fy);tap(x0+1,y0+1,fx*fy)}
+   if(ar>0){o[i]=rr/ar;o[i+1]=gg/ar;o[i+2]=bb/ar;o[i+3]=ar}}
+  if(hm&&o[i+3]){const r=o[i],g=o[i+1],b=o[i+2];o[i]=hm[0]*r+hm[1]*g+hm[2]*b;o[i+1]=hm[3]*r+hm[4]*g+hm[5]*b;o[i+2]=hm[6]*r+hm[7]*g+hm[8]*b}}
+ return out}
+/* 特效引擎：get(i) 取得第 i 張來源影格；回傳 {N 影格數, om 每格毫秒, get(k) 第 k 張特效影格} */
+function fxMake(n,get,ms,c,nn){const s0=get(0),W=s0.width,H=s0.height,p=fxPlan(n,ms,c);
+ if(p.retime)return{p,N:p.N,om:p.om,get:k=>get(p.idx[k])};
+ const cum=[];let t0=0;for(const m of ms){t0+=(m||100);cum.push(t0)}const T=p.T,sdc=new Map(),keep=p.N*W*H<=6e7,fc=new Map();
+ const pick=t=>{t=Math.min(Math.max(t,0),T-.001);const i=cum.findIndex(v=>t<v);return i<0?n-1:i};
+ const render=k=>{if(keep&&fc.has(k))return fc.get(k);const ph=k/p.N;let pos=ph*p.D*c.sp/T;
+  if(c.dir==='pp'&&n>1){const q=pos%2;pos=q<1?q:2-q}else{pos=pos%1;if(c.dir==='rev')pos=1-pos}
+  const src=get(n>1?pick(pos*T):0),th=2*Math.PI*p.cycles*ph,s=Math.sin(th),co=Math.cos(th);
+  let ang=0,sx=1,sy=1,dx=0,dy=0,al=1,fl=0,img=src;
+  if(c.rot)ang=c.rm==='sw'?c.ra*Math.PI/180*s:(c.rm==='ccw'?-1:1)*th;
+  if(c.zs){const z=1+c.za/100*s;sx=sy=z}
+  if(c.sh)dx=W*c.sa/100*s;if(c.bn)dy=-H*c.ba/100*Math.abs(Math.sin(th/2));
+  if(c.fd){const mn=c.da/100;al=mn+(1-mn)*(.5+.5*co)}
+  if(c.fl){let f=co;if(Math.abs(f)<.03)f=f<0?-.03:.03;sx*=f}
+  if(c.fs)fl=c.fa/100*(.5+.5*s);
+  if(c.rot&&c.rf){const cc=Math.abs(Math.cos(ang)),ss=Math.abs(Math.sin(ang)),f=Math.min(W/(W*cc+H*ss),H/(W*ss+H*cc));sx*=f;sy*=f}
+  if(c.lens||c.wv||c.hu){let sd=sdc.get(src);if(!sd){sd=src.getContext('2d').getImageData(0,0,W,H).data;sdc.set(src,sd)}
+   img=document.createElement('canvas');img.width=W;img.height=H;img.getContext('2d').putImageData(fxPix(sd,W,H,c,ph,p.cycles,nn),0,0)}
+  const o=document.createElement('canvas');o.width=W;o.height=H;const g=o.getContext('2d');g.imageSmoothingEnabled=!nn;g.imageSmoothingQuality='high';
+  g.globalAlpha=al;g.translate(W/2+dx,H/2+dy);g.rotate(ang);g.scale(sx,sy);g.drawImage(img,-W/2,-H/2);
+  if(fl>0){g.setTransform(1,0,0,1,0,0);g.globalAlpha=fl;g.globalCompositeOperation='source-atop';g.fillStyle='#fff';g.fillRect(0,0,W,H)}
+  if(keep)fc.set(k,o);return o};
+ return{p,N:p.N,om:Array(p.N).fill(1000/p.fps),get:render}}
+/* 輸出用：一次產生全部影格 */
+function fxApply(bs,ms,an,force){const c=fxCfg(force);if(!an||!c.on||!bs.length)return[bs,ms];
+ const n=bs.length,W=bs[0].width,H=bs[0].height,p=fxPlan(n,ms,c);
+ if(!p.retime&&(p.N>1200||p.N*W*H>1.5e8))throw Error('特效影格太多（'+p.N+' 張），請降低影格率、縮短長度或縮小輸出尺寸。');
+ const m=fxMake(n,i=>bs[i],ms,c,$('#nn').checked),out=[];for(let k=0;k<m.N;k++)out.push(m.get(k));return[out,m.om]}
+/* 特效提示文字 */
+function fxInfo(){labels();const h=$('#fxh'),c=fxCfg();if(!c.on){h.textContent='勾選下面任一特效或拖動拉桿，主畫面就會開始播放。';return}
+ if(!fxActive(c)){h.textContent='⚠ 還沒選任何特效：請勾選下面的特效，或調整播放速度／影格率。';return}
+ const f=$('#fmt').value,an=/gif|apng|wa/.test(f);let t='';
+ if(S.fr.length){const ms=S.fr.map(f=>f.ms),p=fxPlan(ms.length,ms,c);
+  t='輸出 '+p.N+' 影格，約 '+(p.D/1000).toFixed(2)+' 秒，'+p.fps.toFixed(1)+' fps'+(p.cycles?'；動作循環 '+p.cycles+' 次（約 '+(p.cycles/(p.D/1000)).toFixed(2)+' Hz）':'')+(p.N>300?'　⚠ 影格很多，輸出會比較慢':'')+'。';
+  if(f==='gif'&&p.fps>50)t+='　⚠ GIF 最高約 50 fps，輸出時會自動降到 50；要 60 fps 請改選 APNG／WebP（可動）。'}
+ if(!fxMotion(c))t+='　（頻率、動作幅度要搭配旋轉、縮放等動態特效才有作用）';
+ t+='　上方主畫面正在即時預覽；要調整裁切／去背，請切到上方「✂ 去背／裁切」分頁。';
+ if(!an)t+='　⚠ 目前輸出格式是靜態圖，特效不會套用，請改選 GIF／APNG／WebP（可動）。';
+ h.textContent=t}
+function fxOut(){const c=fxCfg(),an=/gif|apng|wa/.test($('#fmt').value),e=$('#fxo');e.textContent=fxActive(c)?(an?'✓ 輸出會一併套用「動畫加工」設定。':'⚠ 已設定動畫加工，但目前是靜態格式，不會套用。'):''}
+/* ---- 主畫面即時預覽：在主畫面上疊一層，直接播放特效結果（與輸出同畫質） ---- */
+let MODE='cut';
+const fxLv={raf:0,m:null,t0:0,k:-1,sig:'',ssig:'',src:null,cv:null,bump:0,on:0};
+const fxIds=new WeakMap();let fxIdN=0;const fxId=o=>{if(!o)return 0;let v=fxIds.get(o);if(!v)fxIds.set(o,v=++fxIdN);return v};
+function fxLiveStop(){cancelAnimationFrame(fxLv.raf);fxLv.raf=0;fxLv.m=null;fxLv.on=0;fxLv.sig='';fxLv.ssig='';fxLv.src=null;if(fxLv.cv)fxLv.cv.classList.add('hide');$('#cv').style.visibility=''}
+function fxLiveSrc(){const r=stage.getBoundingClientRect(),d=devicePixelRatio||1,tw=r.width*d,th=r.height*d,nn=$('#nn').checked,cache=[];
+ return i=>cache[i]||(cache[i]=(()=>{const b=cropC(i),k=nn?1:Math.min(1,tw/b.width,th/b.height);if(k>=1)return b;
+  const o=document.createElement('canvas');o.width=Math.max(1,Math.round(b.width*k));o.height=Math.max(1,Math.round(b.height*k));const g=o.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(b,0,0,o.width,o.height);return o})())}
+function fxLoop(now){fxLv.raf=requestAnimationFrame(fxLoop);const m=fxLv.m;if(!m)return;
+ let t=(now-fxLv.t0)%m.tot,k=0;while(k<m.N-1&&t>=m.om[k]){t-=m.om[k];k++}
+ if(k===fxLv.k)return;fxLv.k=k;
+ const f=m.get(k),r=stage.getBoundingClientRect(),d=devicePixelRatio||1,c2=fxLv.cv,w=Math.round(r.width*d),h=Math.round(r.height*d);
+ if(c2.width!==w||c2.height!==h){c2.width=w;c2.height=h}
+ const g=c2.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,w,h);
+ const s=Math.min(w/f.width,h/f.height),dw=f.width*s,dh=f.height*s;g.imageSmoothingEnabled=!$('#nn').checked;g.imageSmoothingQuality='high';g.drawImage(f,(w-dw)/2,(h-dh)/2,dw,dh)}
+function fxPoll(){const c=fxCfg();
+ if(MODE!=='fx'||!S.fr.length||!fxActive(c)){if(fxLv.on)fxLiveStop();return}
+ const r=stage.getBoundingClientRect(),
+  ss=[S.lt,S.fr.length,S.w,S.h,fxId(S.cache),fxId(S.F),fxId(S.P0),fxId(S.ov),JSON.stringify(S.crop),$('#cm').value,$('#cs').value,S.k,$('#nn').checked,Math.round(r.width),Math.round(r.height),fxLv.bump].join('|'),
+  sig=JSON.stringify(c)+'#'+ss;
+ if(sig===fxLv.sig)return;
+ if(S.pend||S.loading||S.fast||!S.fr.every((_,i)=>ready(i)))return;   /* 去背還在計算：等算完再更新預覽 */
+ fxLv.sig=sig;fxInfo();
+ try{if(!fxLv.cv){const e=document.createElement('canvas');e.id='fxlive';e.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2';stage.appendChild(e);fxLv.cv=e}
+  /* 來源影格只在畫面／裁切／去背改變時重建；拖拉特效拉桿時沿用，才不會卡 */
+  if(!fxLv.src||fxLv.ssig!==ss){fxLv.src=fxLiveSrc();fxLv.ssig=ss}
+  const ms=S.fr.map(f=>f.ms),m=fxMake(S.fr.length,fxLv.src,ms,c,$('#nn').checked);m.tot=m.om.reduce((a,b)=>a+b,0)||1;
+  /* 調整參數時保留目前播放的相位，動畫不會每次都跳回第一格（這就是以前拖拉桿會「定住」的原因） */
+  const now=performance.now(),ph=fxLv.m&&fxLv.m.tot?((now-fxLv.t0)%fxLv.m.tot)/fxLv.m.tot:0;
+  fxLv.m=m;fxLv.t0=now-ph*m.tot;fxLv.k=-1;fxLv.on=1;fxLv.cv.classList.remove('hide');$('#cv').style.visibility='hidden';
+  if(!fxLv.raf)fxLv.raf=requestAnimationFrame(fxLoop)}
+ catch(e){fxLiveStop();msg(e.message,1)}}
+setInterval(fxPoll,120);setInterval(fxPoll,250);
+stage.addEventListener('pointerup',()=>{fxLv.bump++});
+/* 勾選／調整任何特效就自動啟用；拉某個參數時，連它所屬的特效一起打開（以前拉了沒反應，是因為特效沒勾） */
+{const fp=$('#fxp'),sy=()=>{labels();fxInfo();fxOut()},
+ own={fxra:'fxrot',fxza:'fxzs',fxlr:'fxlen',fxls:'fxlen',fxlx:'fxlen',fxly:'fxlen',fxsa:'fxsh',fxba:'fxbn',fxda:'fxfd',fxwa:'fxwv',fxfa:'fxfs',fxfps:'fxfix'},
+ auto=e=>{const id=e.target.id;if(id!=='fxon'&&!$('#fxon').checked)$('#fxon').checked=true;
+  if(e.type==='input'&&own[id]){$('#'+own[id]).checked=true;if(id==='fxra'&&$('#fxrm').value!=='sw')$('#fxrm').value='sw'}sy()};
+ fp.addEventListener('input',auto);fp.addEventListener('change',auto);
+ $('#fmt').addEventListener('change',sy)}
+/* ---- 分頁：去背／裁切 ⇄ 動畫加工 ---- */
+function setMode(m){MODE=m;document.body.classList.toggle('mfx',m==='fx');document.body.classList.toggle('mcut',m!=='fx');
+ $('#mdsel').value=m;
+ fxLiveStop();$('#tools [data-t="pan"]').click();S.z=1;
+ if(S.fr.length){center();draw()}
+ if(m==='fx'){fxInfo();fxPoll()}
+ fxOut()}
+$('#mdsel').onchange=e=>setMode(e.target.value);
+fxOut();
+labels();
+labels();
 </script></body></html>
