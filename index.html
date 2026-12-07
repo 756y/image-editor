@@ -224,7 +224,7 @@ body.mgf #cv{pointer-events:none}body:not(.mgf) #gfp,body:not(.mgf) #strip{displ
 <label style="grid-column:1/-1"><input type="checkbox" id="gsort" checked>多選時依檔名排序（數字照大小）</label></div>
 <h4>影格</h4>
 <div class="bar"><button type="button" id="gmulti">☐ 多選模式</button><button type="button" id="gsa">全選</button><button type="button" id="gsi">反選</button></div>
-<div class="bar" style="margin-top:6px"><button type="button" id="gdel">🗑 刪除</button><button type="button" id="gkeepsel">只留選取</button><button type="button" id="gdup">複製</button><button type="button" id="gml">◀ 前移</button><button type="button" id="gmr">後移 ▶</button></div>
+<div class="bar" style="margin-top:6px"><button type="button" id="gdel">🗑 刪除</button><button type="button" id="gkeepsel">只留選取</button><button type="button" id="gdup">複製</button><button type="button" id="gfmvl">◀ 前移</button><button type="button" id="gfmvr">後移 ▶</button></div>
 <div class="bar" style="margin-top:6px"><button type="button" id="grev">倒序（選取）</button><button type="button" id="grevall">全部倒序</button><button type="button" id="gpp">加上倒放（來回）</button></div>
 <div class="g2" style="margin-top:6px"><label>每 N 格<input type="number" id="gdn" min="2" value="2"></label><label><input type="checkbox" id="gkeep" checked>保持總時長</label></div>
 <div class="bar" style="margin-top:6px"><button type="button" id="gdec">只留每 N 格的第 1 格</button><button type="button" id="gdrop">每 N 格抽掉 1 格</button></div>
@@ -1315,9 +1315,9 @@ function gDel(){const s=gS();if(!s.length)return;const set=new Set(s);if(set.siz
 $('#gdel').onclick=gDel;
 $('#gkeepsel').onclick=()=>{const s=gS();if(!s.length||s.length===S.fr.length)return;gfRemap(s,s.map((_,k)=>k));msg('只保留選取的 '+s.length+' 格。')};
 $('#gdup').onclick=()=>{const s=gS();if(!s.length)return;const last=s[s.length-1],a=gAll(),idx=a.slice(0,last+1).concat(s,a.slice(last+1));gfRemap(idx,s.map((_,k)=>last+1+k))};
-$('#gml').onclick=()=>{const s=new Set(gS()),o=gAll();for(let i=1;i<o.length;i++)if(s.has(o[i])&&!s.has(o[i-1])){[o[i-1],o[i]]=[o[i],o[i-1]]}
+$('#gfmvl').onclick=()=>{const s=new Set(gS()),o=gAll();for(let i=1;i<o.length;i++)if(s.has(o[i])&&!s.has(o[i-1])){[o[i-1],o[i]]=[o[i],o[i-1]]}
  if(o.every((v,i)=>v===i))return;gfRemap(o,o.map((v,i)=>s.has(v)?i:-1).filter(i=>i>=0))};
-$('#gmr').onclick=()=>{const s=new Set(gS()),o=gAll();for(let i=o.length-2;i>=0;i--)if(s.has(o[i])&&!s.has(o[i+1])){[o[i+1],o[i]]=[o[i],o[i+1]]}
+$('#gfmvr').onclick=()=>{const s=new Set(gS()),o=gAll();for(let i=o.length-2;i>=0;i--)if(s.has(o[i])&&!s.has(o[i+1])){[o[i+1],o[i]]=[o[i],o[i+1]]}
  if(o.every((v,i)=>v===i))return;gfRemap(o,o.map((v,i)=>s.has(v)?i:-1).filter(i=>i>=0))};
 $('#grev').onclick=()=>{const s=gS();if(s.length<2)return msg('先選 2 格以上；要整段倒過來請按「全部倒序」。',1);const o=gAll(),r=s.slice().reverse();s.forEach((p,k)=>o[p]=r[k]);gfRemap(o,s)};
 $('#grevall').onclick=()=>{if(S.fr.length<2)return;gfRemap(gAll().reverse(),[0])};
