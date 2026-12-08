@@ -1953,6 +1953,12 @@ if(mob()&&!clips.length){document.body.classList.add('sh-pool');syncTabs()}
  if(!host)return;
  var hostOrigin=null;
  function send(m){try{host.postMessage(m,hostOrigin||'*')}catch(e){}}
+ /* 網站整個重新整理後，原本開啟編輯器的頁面已不存在（host.closed）：改找名為 trpg-shell 的網站外殼視窗 */
+ function liveHost(){
+  if(host&&!host.closed)return;
+  var h=null;try{h=window.open('','trpg-shell')}catch(e){}
+  if(h){try{if(h.location.href==='about:blank'){h.close();h=null}}catch(e){/* 跨網域＝找到網站了 */}}
+  if(h)host=h}
  addEventListener('message',function(e){
   if(e.source!==host)return;
   if(hostOrigin&&e.origin!==hostOrigin)return;
@@ -1975,6 +1981,7 @@ if(mob()&&!clips.length){document.body.classList.add('sh-pool');syncTabs()}
   if(!a||res.querySelector('#trpgBack'))return;
   var b=document.createElement('button');b.type='button';b.id='trpgBack';b.className='pri';b.textContent='送回網站';b.style.marginLeft='8px';
   b.onclick=function(){
+   liveHost();
    b.disabled=true;b.textContent='傳送中…';
    fetch(a.href).then(function(r){return r.blob()}).then(function(bl){
     var im=res.querySelector('img');
