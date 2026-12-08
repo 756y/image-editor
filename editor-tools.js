@@ -143,7 +143,7 @@ $$('#tools [data-t]').forEach(
       cv.style.cursor =
         S.tool === 'pan'
           ? 'grab'
-          : S.tool === 'crop'
+          : S.tool === 'crop' || S.tool === 'wall'
             ? 'crosshair'
             : S.tool === 'img'
               ? 'move'
