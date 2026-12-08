@@ -676,6 +676,7 @@ function gfAdopt(fr, name) {
     e.checked = c;
   });
   $('#cuton').checked = false; /* 剛匯入／剛烘焙的影格：預設不去背（要去背請到「✂ 去背／裁切」分頁開啟） */
+  window.syncFeatureTabIcons?.();
   Object.assign(S, {
     fr,
     w: fr[0].d.width,
@@ -982,7 +983,25 @@ const tabsHtml = (h) =>
     .join('');
 $('#tabsT').innerHTML = tabsHtml(1);
 $('#bnav').innerHTML = tabsHtml(0).replace(/<\/i> /g, '</i>');
+/* 依功能啟用狀態切換分頁圖示顏色；停用時只灰化圖示，不停用分頁本身 */
+window.syncFeatureTabIcons = () => {
+  const states = {
+    bg: $('#cuton').checked,
+    fx: $('#fxon').checked,
+  };
+  Object.entries(states).forEach(([tab, enabled]) => {
+    $$('[data-tab="' + tab + '"]').forEach((button) =>
+      button.classList.toggle('feature-off', !enabled)
+    );
+  });
+};
+['cuton', 'fxon'].forEach((id) => {
+  const control = $('#' + id);
+  control.addEventListener('input', window.syncFeatureTabIcons);
+  control.addEventListener('change', window.syncFeatureTabIcons);
+});
 function syncTabs() {
+  window.syncFeatureTabIcons();
   const b = document.body;
   $$('[data-tab]').forEach((e) =>
     e.classList.toggle(
@@ -1160,6 +1179,13 @@ function openClip(id, force) {
     );
   kfLoad(c.snap ? c.snap.kf : KF0);
   renderAll();
+  // 切換素材後，控制項是程式直接還原的，不會觸發 checkbox 的 input/change 事件。
+  // 因此在素材狀態還原完成後，主動同步功能圖示，並立即啟動該素材已啟用的去背。
+  window.syncFeatureTabIcons?.();
+  if (S.fr.length) {
+    if ($('#cuton').checked) bgPump();
+    draw();
+  }
 }
 async function importFiles(files) {
   files = [...files].filter((f) => /^image\//.test(f.type) || /\.(png|apng|jpe?g|gif|webp|bmp|avif)$/i.test(f.name));

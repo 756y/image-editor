@@ -1015,6 +1015,11 @@ body.pro header {
   background: var(--l);
   color: var(--a);
 }
+/* 尚未啟用的功能分頁：只將圖示轉為灰階，文字與按鈕仍可正常操作 */
+.tabs button.feature-off > i {
+  filter: grayscale(1) saturate(0);
+  opacity: 0.42;
+}
 header .tabs {
   margin: 0 auto;
 }

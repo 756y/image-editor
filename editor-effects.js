@@ -1160,7 +1160,10 @@ stage.addEventListener('pointerup', () => {
     },
     auto = (e) => {
       const id = e.target.id;
-      if (id !== 'fxon' && !$('#fxon').checked) $('#fxon').checked = true;
+      if (id !== 'fxon' && !$('#fxon').checked) {
+        $('#fxon').checked = true;
+        window.syncFeatureTabIcons?.();
+      }
       if (e.type === 'input' && own[id]) {
         $('#' + own[id]).checked = true;
         if (id === 'fxra' && $('#fxrm').value !== 'sw') $('#fxrm').value = 'sw';
@@ -1190,6 +1193,7 @@ function kfLoad(j) {
   KF.dur = o.d;
   $('#kfdur').value = KF.dur;
   $('#fxon').checked = true;
+  window.syncFeatureTabIcons?.();
   kfUI();
 }
 const kfUndo = () => {
@@ -1218,6 +1222,7 @@ function kfSet(patch) {
   Object.assign(KF.items[i], patch);
   KF.sel = i;
   $('#fxon').checked = true;
+  window.syncFeatureTabIcons?.();
   kfUI();
 }
 function kfSync() {
@@ -1411,6 +1416,7 @@ $('#kfon').onchange = () => {
   KF.on = $('#kfon').checked ? 1 : 0;
   if (KF.on) {
     $('#fxon').checked = true;
+    window.syncFeatureTabIcons?.();
     KF.edit = 1;
     if (!KF.items.length) {
       KF.items = [
@@ -1527,6 +1533,7 @@ function kfPreset(v) {
   KF.on = 1;
   $('#kfon').checked = true;
   $('#fxon').checked = true;
+  window.syncFeatureTabIcons?.();
   KF.edit = 1;
   KF.sel = 0;
   KF.t = 0;
