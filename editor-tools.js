@@ -27,6 +27,9 @@ function resetAll() {
   $('#ctab [data-m]').click();
   $('#cch [data-c]').click();
   $('#tools [data-t]').click();
+  S.lassoMode = 'add';
+  lassoModeUI();
+  freeCropUI(false);
   $('[data-pv]').click();
   HS.u = [];
   HS.r = [];
@@ -34,6 +37,8 @@ function resetAll() {
   clearTimeout(HS.t);
   S.st = null;
   S.drag = null;
+  S.lasso = null;
+  S.cropPolys = [];
   S.pp.clear();
   S.pz = null;
   S.fast = 0;
@@ -64,6 +69,8 @@ function clearView() {
   EX.s1 = null;
   EX.enc.clear();
   S.fr = [];
+  S.lasso = null;
+  S.cropPolys = [];
   S.A = [];
   S.OB = [];
   S.PR = [];
@@ -134,25 +141,66 @@ $('#fs').oninput = (e) => {
   }
 };
 /* ---- tools ---- */
-$$('#tools [data-t]').forEach(
-  (b) =>
-    (b.onclick = () => {
-      S.tool = b.dataset.t;
-      if (S.tool === 'img') needIn();
-      $$('#tools [data-t]').forEach((x) => x.classList.toggle('on', x === b));
-      cv.style.cursor =
-        S.tool === 'pan'
-          ? 'grab'
-          : S.tool === 'crop' || S.tool === 'wall'
-            ? 'crosshair'
-            : S.tool === 'img'
-              ? 'move'
-              : S.tool === 'pick'
-                ? 'copy'
-                : 'none';
-      draw();
-    })
-);
+S.lassoMode = S.lassoMode || 'add';
+function lassoModeUI() {
+  $('#lassoAdd').classList.toggle('on', S.lassoMode === 'add');
+  $('#lassoDel').classList.toggle('on', S.lassoMode === 'del');
+}
+function freeCropUI(autoSelect = false) {
+  const on = $('#cs').value === 'free';
+  const wasOn = $('#tools').classList.contains('free-lasso');
+  $('#tools').classList.toggle('free-lasso', on);
+  $('#lassoModes').classList.toggle('hide', !on);
+  for (const id of ['cropRatioLabel', 'cropRatioSpacer', 'cropXLabel', 'cropYLabel', 'cropWLabel', 'cropHLabel', 'cropImageScaleLabel', 'fit', 'fill', 'mid']) {
+    const e = $('#' + id);
+    if (e) e.classList.toggle('hide', on);
+  }
+  if (on && autoSelect && !wasOn) {
+    // 自由套索以原圖座標操作，不沿用「框內圖片」的縮放比例。
+    S.k = 1;
+    const [x, y, w, h] = (S.cropPolys && S.cropPolys.some((p) => p.add)) ? freeCropBounds() : [0, 0, S.w, S.h];
+    S.crop = { x, y, w, h };
+    syncCrop();
+  }
+  if (!on && S.tool === 'lasso') {
+    S.tool = 'crop';
+    S.lasso = null;
+    const b = $('#tools [data-t="crop"]');
+    $$('#tools [data-t]').forEach((x) => x.classList.toggle('on', x === b));
+    cv.style.cursor = 'crosshair';
+  }
+  if (on && autoSelect) {
+    S.tool = 'lasso';
+    S.lasso = null;
+    $$('#tools [data-t]').forEach((x) => x.classList.toggle('on', x.dataset.t === 'lasso'));
+    cv.style.cursor = 'crosshair';
+  }
+  draw();
+}
+$('#lassoAdd').onclick = () => { S.lassoMode = 'add'; lassoModeUI(); later(); };
+$('#lassoDel').onclick = () => { S.lassoMode = 'del'; lassoModeUI(); later(); };
+$('#lassoInvert').onclick = () => {
+  if (!S.fr.length) return;
+  S.cropPolys = S.cropPolys || [];
+  S.cropPolys.push({ invert: true });
+  const [x, y, w, h] = freeCropBounds();
+  S.crop = { x, y, w, h };
+  syncCrop();
+  draw();
+  later();
+};
+lassoModeUI();
+$$('#tools [data-t]').forEach((b) => (b.onclick = () => {
+  if (b.dataset.t === 'lasso' && $('#cs').value !== 'free') return;
+  S.tool = b.dataset.t;
+  S.lasso = null;
+  if (S.tool === 'img') needIn();
+  $$('#tools [data-t]').forEach((x) => x.classList.toggle('on', x === b));
+  cv.style.cursor = S.tool === 'pan' ? 'grab' : S.tool === 'crop' || S.tool === 'wall' || S.tool === 'lasso' ? 'crosshair' : S.tool === 'img' ? 'move' : S.tool === 'pick' ? 'copy' : 'none';
+  draw();
+}));
+$('#cs').addEventListener('change', () => freeCropUI(true));
+freeCropUI(false);
 $$('[data-pv]').forEach((b) => (b.onclick = () => (stage.className = b.dataset.pv)));
 const pt = (e) => {
   const r = cv.getBoundingClientRect(),
@@ -590,6 +638,7 @@ function stateStr() {
     wl: S.wl || [],
     line: S.line,
     crop: [c.x, c.y, c.w, c.h],
+    cropPolys: S.cropPolys || [],
     k: S.k,
     cp: CP,
     hp: HP.p,
@@ -636,6 +685,7 @@ function restoreState(json) {
   }
   const [x, y, w, h] = o.crop;
   S.crop = { x, y, w, h };
+  S.cropPolys = o.cropPolys || [];
   S.k = o.k;
   o.cp.forEach((a, i) => (CP[i] = a));
   HP.p = o.hp;
@@ -649,6 +699,7 @@ function restoreState(json) {
   modeUI();
   pgUI();
   cropFields();
+  freeCropUI(false);
   const [bw, bh] = baseSize();
   $('#ow').value = bw;
   $('#oh').value = bh;
@@ -740,6 +791,42 @@ function rat() {
   return b ? a / b : 0;
 }
 S.pp = new Map();
+/* 自由形狀裁切：新增／刪除／反選只修改選區，不會直接擦除圖片或去背遮罩。 */
+function freeCropBounds() {
+  const ops = S.cropPolys || [];
+  const inverted = ops.reduce((n, op) => n + (op.invert ? 1 : 0), 0) % 2 === 1;
+  if (inverted) return [0, 0, S.w, S.h];
+  const polys = ops.filter((p) => p.points && p.points.length >= 3);
+  if (!polys.length) return [0, 0, S.w, S.h];
+  const xs = [], ys = [];
+  for (const p of polys) for (const q of p.points) { xs.push(q[0]); ys.push(q[1]); }
+  const x0 = cl(Math.floor(Math.min(...xs)), 0, S.w - 1);
+  const y0 = cl(Math.floor(Math.min(...ys)), 0, S.h - 1);
+  const x1 = cl(Math.ceil(Math.max(...xs)), x0 + 1, S.w);
+  const y1 = cl(Math.ceil(Math.max(...ys)), y0 + 1, S.h);
+  return [x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0)];
+}
+function finishLasso(commitIt) {
+  const l = S.lasso;
+  if (l && commitIt && l.points.length >= 3) {
+    const pts = [];
+    for (const q of l.points) {
+      const x = cl(q.x, 0, S.w), y = cl(q.y, 0, S.h);
+      const last = pts[pts.length - 1];
+      if (!last || Math.hypot(x - last[0], y - last[1]) >= 0.7) pts.push([x, y]);
+    }
+    if (pts.length >= 3) {
+      S.cropPolys = S.cropPolys || [];
+      S.cropPolys.push({ add: l.mode === 'add', points: pts });
+      const [x, y, w, h] = freeCropBounds();
+      S.crop = { x, y, w, h };
+      syncCrop();
+      later();
+    }
+  }
+  S.lasso = null;
+  draw();
+}
 const mid = () => {
   const a = [...S.pp.values()],
     r = cv.getBoundingClientRect();
@@ -766,6 +853,7 @@ cv.onpointerdown = (e) => {
     }
     const m = mid(),
       s = sc();
+    if (S.lasso) S.lasso = null; /* 第二指改為縮放時取消尚未完成的自由選取 */
     S.drag = null;
     S.pz = { z: S.z, d: m.d, ix: (m.x - S.ox) / s, iy: (m.y - S.oy) / s, k: S.k, x: m.x, y: m.y };
     return;
@@ -804,6 +892,10 @@ cv.onpointerdown = (e) => {
     else if (hx || hy) S.drag = { t: 'ed', hx, hy, o: { ...c } };
     else if (p.x > c.x && p.x < R && p.y > c.y && p.y < B) S.drag = { t: 'mv', dx: p.x - c.x, dy: p.y - c.y };
     else S.drag = { t: 'rs', a: [snap(p.x, S.w), snap(p.y, S.h)] };
+  } else if (t === 'lasso' && $('#cs').value === 'free') {
+    S.lasso = { points: [p], mode: S.lassoMode || 'add' };
+    S.drag = { t: 'lasso' };
+    draw();
   } else if (t === 'wall') {
     if ($('#cmode').value !== 'line') {
       $('#cmode').value = 'line';
@@ -894,6 +986,15 @@ cv.onpointermove = (e) => {
   } else if (d.t === 'paint') {
     paint(p, d.last);
     d.last = p;
+  } else if (d.t === 'lasso') {
+    const a = S.lasso && S.lasso.points;
+    if (a) {
+      const last = a[a.length - 1];
+      if (Math.hypot(p.x - last.x, p.y - last.y) * sc() >= 2) {
+        a.push(p);
+        draw();
+      }
+    }
   } else if (d.t === 'img') {
     moveImg(e.clientX - d.x, e.clientY - d.y);
     d.x = e.clientX;
@@ -941,18 +1042,20 @@ cv.onpointermove = (e) => {
     setBox(Math.min(ax, x), Math.min(ay, y), Math.abs(x - ax), Math.abs(y - ay));
   }
 };
-cv.onpointerup =
-  cv.onpointerleave =
-  cv.onpointercancel =
-    (e) => {
-      if (S.drag && (S.drag.t === 'paint' || S.drag.t === 'wand')) strokeEnd();
-      if (S.drag && S.drag.t === 'wall') refresh(1);
-      S.pp.delete(e.pointerId);
-      if (S.pp.size < 2) S.pz = null;
-      S.drag = null;
-      S.mx = -1e4;
-      if (S.tool === 'erase' || S.tool === 'restore') draw();
-    };
+function pointerFinish(e, canceled) {
+  if (e.type === 'pointerleave' && cv.hasPointerCapture && cv.hasPointerCapture(e.pointerId)) return;
+  if (S.drag && S.drag.t === 'lasso') finishLasso(!canceled);
+  if (S.drag && (S.drag.t === 'paint' || S.drag.t === 'wand')) strokeEnd();
+  if (S.drag && S.drag.t === 'wall' && !canceled) refresh(1);
+  S.pp.delete(e.pointerId);
+  if (S.pp.size < 2) S.pz = null;
+  S.drag = null;
+  S.mx = -1e4;
+  if (S.tool === 'erase' || S.tool === 'restore' || S.tool === 'lasso') draw();
+}
+cv.onpointerup = (e) => pointerFinish(e, false);
+cv.onpointerleave = (e) => pointerFinish(e, false);
+cv.onpointercancel = (e) => pointerFinish(e, true);
 cv.onwheel = (e) => {
   e.preventDefault();
   if (!S.fr.length) return;
@@ -1212,6 +1315,7 @@ $('#mid').onclick = () => {
 );
 $('#cfull').onclick = () => {
   S.crop = { x: 0, y: 0, w: S.w, h: S.h };
+  S.cropPolys = $('#cs').value === 'free' ? [{ add: true, points: [[0, 0], [S.w, 0], [S.w, S.h], [0, S.h]] }] : [];
   S.k = 1;
   S.z = 1;
   center();
@@ -1226,8 +1330,10 @@ $('#cfull').onclick = () => {
         const c = S.crop;
         c.h = rd(c.w / rat());
       }
+      if (i === 'cs') freeCropUI(true);
       syncCrop();
       draw();
+      later();
     })
 );
 $('#ow').oninput = () => {

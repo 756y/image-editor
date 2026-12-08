@@ -1258,6 +1258,9 @@ const S = {
   A: [],
   cache: [],
   crop: { x: 0, y: 0, w: 1, h: 1 },
+  cropPolys: [],
+  lasso: null,
+  lassoMode: 'add',
   k: 1,
   z: 1,
   ox: 0,
@@ -1269,7 +1272,9 @@ const S = {
 };
 const stage = $('#stage'),
   cv = $('#cv'),
-  ctx = cv.getContext('2d');
+  ctx = cv.getContext('2d'),
+  cropOverlay = document.createElement('canvas'),
+  cropSelection = document.createElement('canvas');
 const msg = (t, w) => {
   $('#msg').textContent = t;
   $('#msg').className = w ? 'warn' : '';
@@ -1686,6 +1691,35 @@ function shape(c, x, y, w, h, e) {
   c.beginPath();
   e ? c.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, 7) : c.rect(x, y, w, h);
 }
+/* 將自由選取操作依序合成為單一遮罩；重疊區域自然合併，反選也能作為後續新增／刪除的基礎。 */
+function paintCropSelectionMask(g, sx = 1, sy = sx, ox = 0, oy = 0) {
+  g.clearRect(0, 0, g.canvas.width, g.canvas.height);
+  for (const op of (S.cropPolys || [])) {
+    if (op.invert) {
+      const inv = document.createElement('canvas');
+      inv.width = g.canvas.width;
+      inv.height = g.canvas.height;
+      const ig = inv.getContext('2d');
+      ig.fillStyle = '#fff';
+      ig.fillRect(ox, oy, S.w * sx, S.h * sy);
+      ig.globalCompositeOperation = 'destination-out';
+      ig.drawImage(g.canvas, 0, 0);
+      g.clearRect(0, 0, g.canvas.width, g.canvas.height);
+      g.globalCompositeOperation = 'source-over';
+      g.drawImage(inv, 0, 0);
+      continue;
+    }
+    if (!op.points || op.points.length < 3) continue;
+    g.globalCompositeOperation = op.add ? 'source-over' : 'destination-out';
+    g.fillStyle = '#fff';
+    g.beginPath();
+    g.moveTo(ox + op.points[0][0] * sx, oy + op.points[0][1] * sy);
+    for (let i = 1; i < op.points.length; i++) g.lineTo(ox + op.points[i][0] * sx, oy + op.points[i][1] * sy);
+    g.closePath();
+    g.fill();
+  }
+  g.globalCompositeOperation = 'source-over';
+}
 function draw() {
   if (!S.fr.length) return;
   const r = stage.getBoundingClientRect(),
@@ -1702,6 +1736,41 @@ function draw() {
   const c = S.crop,
     e = $('#cs').value === 'ell',
     m = $('#cm').value;
+  const freeCrop = $('#cs').value === 'free';
+  if (freeCrop) {
+    // 先將所有新增／刪除／反選操作合成單一選區，再把選區外側壓暗；重疊區不會留下交叉虛線。
+    const ov = cropOverlay;
+    const ow = Math.max(1, Math.ceil(r.width)), oh = Math.max(1, Math.ceil(r.height));
+    if (ov.width !== ow || ov.height !== oh) { ov.width = ow; ov.height = oh; }
+    if (cropSelection.width !== ow || cropSelection.height !== oh) { cropSelection.width = ow; cropSelection.height = oh; }
+    const og = ov.getContext('2d');
+    const sg = cropSelection.getContext('2d');
+    og.clearRect(0, 0, ow, oh);
+    og.fillStyle = 'rgba(0,0,0,.48)';
+    og.fillRect(S.ox, S.oy, S.w * s, S.h * s);
+    paintCropSelectionMask(sg, s, s, S.ox, S.oy);
+    og.globalCompositeOperation = 'destination-out';
+    og.drawImage(cropSelection, 0, 0);
+    og.globalCompositeOperation = 'source-over';
+    ctx.drawImage(ov, 0, 0, r.width, r.height);
+  }
+  if (freeCrop && S.tool === 'lasso' && S.lasso && S.lasso.points && S.lasso.points.length) {
+    const pts = S.lasso.points;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(S.ox + pts[0].x * s, S.oy + pts[0].y * s);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(S.ox + pts[i].x * s, S.oy + pts[i].y * s);
+    if (pts.length > 2) {
+      ctx.closePath();
+      ctx.fillStyle = S.lasso.mode === 'del' ? 'rgba(239,68,68,.18)' : 'rgba(34,197,94,.18)';
+      ctx.fill();
+    }
+    ctx.strokeStyle = S.lasso.mode === 'del' ? '#ef4444' : '#22c55e';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.stroke();
+    ctx.restore();
+  }
   if (S.tool === 'wall' && S.wl) {
     ctx.strokeStyle = '#0c8';
     ctx.lineWidth = 2;
@@ -1712,7 +1781,7 @@ function draw() {
     }
     ctx.stroke();
   }
-  if (S.tool === 'crop' || S.tool === 'img' || m !== 'in' || !isFull()) {
+  if (!freeCrop && (S.tool === 'crop' || S.tool === 'img' || m !== 'in' || !isFull())) {
     const X = S.ox + c.x * s,
       Y = S.oy + c.y * s,
       W = c.w * s,

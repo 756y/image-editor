@@ -556,12 +556,40 @@ async function encGIF(cs, ms, pr = () => {}, lp = 0) {
 function cropC(i, src0) {
   const c = S.crop,
     m = $('#cm').value,
-    e = $('#cs').value === 'ell',
+    shapeType = $('#cs').value,
+    e = shapeType === 'ell',
     src = src0 || getRes(i),
     b = document.createElement('canvas'),
     x = b.getContext('2d'),
     sx = src.width / S.w,
     sy = src.height / S.h;
+  if (shapeType === 'free') {
+    // 將每次新增／刪除的套索依序合成為獨立裁切遮罩，完全不碰去背遮罩。
+    const mask = document.createElement('canvas');
+    mask.width = src.width;
+    mask.height = src.height;
+    const mg = mask.getContext('2d');
+    paintCropSelectionMask(mg, sx, sy);
+    if (m === 'in') {
+      const [bx, by, bw, bh] = freeCropBounds();
+      const W = Math.max(1, Math.round(bw * sx));
+      const H = Math.max(1, Math.round(bh * sy));
+      b.width = W;
+      b.height = H;
+      x.imageSmoothingEnabled = !$('#nn').checked;
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(src, bx * sx, by * sy, W, H, 0, 0, W, H);
+      x.globalCompositeOperation = 'destination-in';
+      x.drawImage(mask, bx * sx, by * sy, W, H, 0, 0, W, H);
+    } else {
+      b.width = src.width;
+      b.height = src.height;
+      x.drawImage(src, 0, 0);
+      x.globalCompositeOperation = m === 'keep' ? 'destination-in' : 'destination-out';
+      x.drawImage(mask, 0, 0);
+    }
+    return b;
+  }
   if (m === 'in') {
     const W = Math.max(1, Math.round(fw() * sx)),
       H = Math.max(1, Math.round(fh() * sy));
@@ -714,6 +742,7 @@ async function exStage1(f, an, pr, ps = 1) {
       S.lt,
       an ? 'A' : S.cur,
       JSON.stringify(S.crop),
+      JSON.stringify(S.cropPolys || []),
       $('#cm').value,
       $('#cs').value,
       S.k,
