@@ -2029,14 +2029,18 @@ body.pro #pool > #pg {
     gap: 4px;
     overflow: visible;
   }
-  body.pro #tools .tg,
+  /* 手機版：上排 7 個工具按鈕依螢幕寬度平均分配（不靠左、不捲動）；下排上一步／下一步靠左，底色與保存靠右 */
+  body.pro #tools .tg {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+    width: 100%;
+    overflow: visible;
+  }
   body.pro #tools .tg2 {
     display: flex;
     flex: none;
     gap: 4px;
-    overflow: visible;
-  }
-  body.pro #tools .tg2 {
     overflow-x: auto;
     scrollbar-width: none;
   }
@@ -2044,12 +2048,13 @@ body.pro #pool > #pg {
     display: none;
   }
   body.pro #tools .tg button {
-    width: 44px;
+    width: 100%;
+    min-width: 0;
     min-height: 44px;
     padding: 0;
   }
   body.pro #tools .pv {
-    margin-left: 0;
+    margin-left: auto;
   }
   body.pro #pool,
   body.pro #cinsp {
