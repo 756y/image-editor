@@ -556,38 +556,58 @@ async function encGIF(cs, ms, pr = () => {}, lp = 0) {
 function cropC(i, src0) {
   const c = S.crop,
     m = $('#cm').value,
-    shapeType = $('#cs').value,
-    e = shapeType === 'ell',
+    kind = $('#cs').value,
+    inv = cropInverted(),
     src = src0 || getRes(i),
     b = document.createElement('canvas'),
     x = b.getContext('2d'),
     sx = src.width / S.w,
     sy = src.height / S.h;
-  if (shapeType === 'free') {
-    // 將每次新增／刪除的套索依序合成為獨立裁切遮罩，完全不碰去背遮罩。
-    const mask = document.createElement('canvas');
-    mask.width = src.width;
-    mask.height = src.height;
-    const mg = mask.getContext('2d');
-    paintCropSelectionMask(mg, sx, sy);
-    if (m === 'in') {
-      const [bx, by, bw, bh] = freeCropBounds();
-      const W = Math.max(1, Math.round(bw * sx));
-      const H = Math.max(1, Math.round(bh * sy));
-      b.width = W;
-      b.height = H;
+  if (kind === 'free') {
+    // 將每次新增／刪除／反選的套索依序合成為獨立裁切遮罩，完全不碰去背遮罩。
+    const mask = document.createElement('canvas'),
+      mg = mask.getContext('2d');
+    if (m === 'in' && !inv) {
+      /* 和矩形一樣：輸出尺寸＝框大小，支援框內圖片的縮放／位移（超出圖片的部分透明） */
+      const W = Math.max(1, Math.round(fw() * sx)),
+        H = Math.max(1, Math.round(fh() * sy)),
+        kx = S.k * sx,
+        ky = S.k * sy;
+      b.width = mask.width = W;
+      b.height = mask.height = H;
       x.imageSmoothingEnabled = !$('#nn').checked;
       x.imageSmoothingQuality = 'high';
-      x.drawImage(src, bx * sx, by * sy, W, H, 0, 0, W, H);
+      x.save();
+      x.scale(kx, ky);
+      x.drawImage(src, -c.x, -c.y, S.w, S.h);
+      x.restore();
+      paintCropSelectionMask(mg, kx, ky, -c.x * kx, -c.y * ky);
       x.globalCompositeOperation = 'destination-in';
-      x.drawImage(mask, bx * sx, by * sy, W, H, 0, 0, W, H);
+      x.drawImage(mask, 0, 0);
     } else {
-      b.width = src.width;
-      b.height = src.height;
+      b.width = mask.width = src.width;
+      b.height = mask.height = src.height;
       x.drawImage(src, 0, 0);
-      x.globalCompositeOperation = m === 'keep' ? 'destination-in' : 'destination-out';
+      paintCropSelectionMask(mg, sx, sy);
+      x.globalCompositeOperation = m === 'hole' ? 'destination-out' : 'destination-in';
       x.drawImage(mask, 0, 0);
     }
+    return b;
+  }
+  if (inv) {
+    /* 反選：範圍＝形狀以外的部分，輸出尺寸＝整張圖（「裁掉外面」視同「外面透明」） */
+    const mask = document.createElement('canvas'),
+      mg = mask.getContext('2d');
+    b.width = mask.width = src.width;
+    b.height = mask.height = src.height;
+    x.drawImage(src, 0, 0);
+    mg.fillStyle = '#fff';
+    mg.fillRect(0, 0, mask.width, mask.height);
+    mg.globalCompositeOperation = 'destination-out';
+    shape(mg, c.x * sx, c.y * sy, c.w * sx, c.h * sy, kind);
+    mg.fill();
+    x.globalCompositeOperation = m === 'hole' ? 'destination-out' : 'destination-in';
+    x.drawImage(mask, 0, 0);
     return b;
   }
   if (m === 'in') {
@@ -595,8 +615,8 @@ function cropC(i, src0) {
       H = Math.max(1, Math.round(fh() * sy));
     b.width = W;
     b.height = H;
-    if (e) {
-      shape(x, 0, 0, W, H, 1);
+    if (kind !== 'rect') {
+      shape(x, 0, 0, W, H, kind);
       x.clip();
     }
     x.imageSmoothingEnabled = !$('#nn').checked;
@@ -607,13 +627,13 @@ function cropC(i, src0) {
     b.width = src.width;
     b.height = src.height;
     if (m === 'keep') {
-      shape(x, c.x * sx, c.y * sy, c.w * sx, c.h * sy, e);
+      shape(x, c.x * sx, c.y * sy, c.w * sx, c.h * sy, kind);
       x.clip();
       x.drawImage(src, 0, 0);
     } else {
       x.drawImage(src, 0, 0);
       x.globalCompositeOperation = 'destination-out';
-      shape(x, c.x * sx, c.y * sy, c.w * sx, c.h * sy, e);
+      shape(x, c.x * sx, c.y * sy, c.w * sx, c.h * sy, kind);
       x.fill();
     }
   }
@@ -743,6 +763,8 @@ async function exStage1(f, an, pr, ps = 1) {
       an ? 'A' : S.cur,
       JSON.stringify(S.crop),
       JSON.stringify(S.cropPolys || []),
+      JSON.stringify(S.freeRef || null),
+      S.cropInv ? 1 : 0,
       $('#cm').value,
       $('#cs').value,
       S.k,

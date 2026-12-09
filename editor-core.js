@@ -1259,6 +1259,8 @@ const S = {
   cache: [],
   crop: { x: 0, y: 0, w: 1, h: 1 },
   cropPolys: [],
+  freeRef: null,
+  cropInv: false,
   lasso: null,
   lassoMode: 'add',
   k: 1,
@@ -1687,14 +1689,78 @@ function center() {
   S.ox = (r.width - S.w * s) / 2;
   S.oy = (r.height - S.h * s) / 2;
 }
-function shape(c, x, y, w, h, e) {
+/* 形狀路徑：kind = 'rect' | 'ell' | 'heart'（舊程式傳 0／1 也相容）。只加路徑，不呼叫 beginPath。 */
+function heartPath(c, x, y, w, h) {
+  const P = (u, v) => [x + w * u, y + h * v];
+  c.moveTo(...P(0.5, 1));
+  c.bezierCurveTo(...P(0.15, 0.72), ...P(0, 0.5), ...P(0, 0.3));
+  c.bezierCurveTo(...P(0, 0.12), ...P(0.13, 0), ...P(0.27, 0));
+  c.bezierCurveTo(...P(0.38, 0), ...P(0.46, 0.06), ...P(0.5, 0.18));
+  c.bezierCurveTo(...P(0.54, 0.06), ...P(0.62, 0), ...P(0.73, 0));
+  c.bezierCurveTo(...P(0.87, 0), ...P(1, 0.12), ...P(1, 0.3));
+  c.bezierCurveTo(...P(1, 0.5), ...P(0.85, 0.72), ...P(0.5, 1));
+  c.closePath();
+}
+function shapePath(c, x, y, w, h, kind) {
+  if (kind === 'heart') heartPath(c, x, y, w, h);
+  else if (kind === 'ell' || kind === 1 || kind === true) {
+    c.moveTo(x + w, y + h / 2);
+    c.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+    c.closePath();
+  } else c.rect(x, y, w, h);
+}
+function shape(c, x, y, w, h, kind) {
   c.beginPath();
-  e ? c.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, 7) : c.rect(x, y, w, h);
+  shapePath(c, x, y, w, h, kind);
+}
+/* 反選是否生效：自由形狀用「反選」操作（可和新增／刪除混用），其他形狀用單一開關 */
+function cropInverted() {
+  if ($('#cs').value === 'free') return (S.cropPolys || []).reduce((n, o) => n + (o.invert ? 1 : 0), 0) % 2 === 1;
+  return !!S.cropInv;
+}
+/* 自由形狀的點以「畫圈當下的框 (S.freeRef)」為基準儲存；框被移動／縮放／用框內圖片調整時，
+   所有點依 S.freeRef → S.crop 的對應關係一起跟著走，所以功能和矩形框完全一致。 */
+function hasRealPoly() {
+  return (S.cropPolys || []).some((o) => o.points && o.points.length >= 3);
+}
+function freeOps() {
+  const ops = S.cropPolys || [],
+    c = S.crop,
+    r = S.freeRef;
+  let out = ops;
+  if (r && r.w > 0 && r.h > 0 && (r.x !== c.x || r.y !== c.y || r.w !== c.w || r.h !== c.h)) {
+    const fx = c.w / r.w,
+      fy = c.h / r.h;
+    out = ops.map((o) => (o.points ? { add: o.add, points: o.points.map((q) => [c.x + (q[0] - r.x) * fx, c.y + (q[1] - r.y) * fy]) } : o));
+  }
+  /* 還沒圈過任何形狀時，選區就是目前的框本身 */
+  if (!out.some((o) => o.points && o.points.length >= 3))
+    out = [{ add: true, points: [[c.x, c.y], [c.x + c.w, c.y], [c.x + c.w, c.y + c.h], [c.x, c.y + c.h]] }, ...out];
+  return out;
+}
+/* 把目前的對應關係固定下來（之後再新增／刪除／反選前呼叫） */
+function bakeFree() {
+  const real = hasRealPoly();
+  S.cropPolys = real ? freeOps().map((o) => (o.points ? { add: o.add, points: o.points } : o)) : (S.cropPolys || []).filter((o) => !o.points);
+  S.freeRef = { x: S.crop.x, y: S.crop.y, w: S.crop.w, h: S.crop.h };
+}
+function freeBBox(ops) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const o of ops) {
+    if (!o.points || !o.add) continue;
+    for (const q of o.points) {
+      x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]);
+      x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]);
+    }
+  }
+  if (!isFinite(x0)) return null;
+  const k = S.k || 1;
+  return { x: x0, y: y0, w: Math.max(1 / k, x1 - x0), h: Math.max(1 / k, y1 - y0) };
 }
 /* 將自由選取操作依序合成為單一遮罩；重疊區域自然合併，反選也能作為後續新增／刪除的基礎。 */
 function paintCropSelectionMask(g, sx = 1, sy = sx, ox = 0, oy = 0) {
   g.clearRect(0, 0, g.canvas.width, g.canvas.height);
-  for (const op of (S.cropPolys || [])) {
+  for (const op of freeOps()) {
     if (op.invert) {
       const inv = document.createElement('canvas');
       inv.width = g.canvas.width;
@@ -1720,6 +1786,15 @@ function paintCropSelectionMask(g, sx = 1, sy = sx, ox = 0, oy = 0) {
   }
   g.globalCompositeOperation = 'source-over';
 }
+/* 螢幕座標 (sx,sy) 這一點是否落在目前的自由選區內（每次即時合成，不依賴上一張畫面） */
+function inFreeSelection(sx, sy) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 1;
+  const g = c.getContext('2d', { willReadFrequently: true }),
+    s = sc();
+  paintCropSelectionMask(g, s, s, S.ox - Math.floor(sx), S.oy - Math.floor(sy));
+  return g.getImageData(0, 0, 1, 1).data[3] > 8;
+}
 function draw() {
   if (!S.fr.length) return;
   const r = stage.getBoundingClientRect(),
@@ -1734,11 +1809,14 @@ function draw() {
   ctx.imageSmoothingEnabled = s < 3;
   ctx.drawImage(shown(S.cur), S.ox, S.oy, S.w * s, S.h * s);
   const c = S.crop,
-    e = $('#cs').value === 'ell',
-    m = $('#cm').value;
-  const freeCrop = $('#cs').value === 'free';
+    kind = $('#cs').value,
+    m = $('#cm').value,
+    freeCrop = kind === 'free',
+    inv = !freeCrop && !!S.cropInv,
+    /* 被壓暗（＝會被去掉）的是形狀外面，還是形狀裡面 */
+    dimOutside = (m !== 'hole') !== inv;
   if (freeCrop) {
-    // 先將所有新增／刪除／反選操作合成單一選區，再把選區外側壓暗；重疊區不會留下交叉虛線。
+    // 先將所有新增／刪除／反選操作合成單一選區，再把會被去掉的那一邊壓暗；重疊區不會留下交叉虛線。
     const ov = cropOverlay;
     const ow = Math.max(1, Math.ceil(r.width)), oh = Math.max(1, Math.ceil(r.height));
     if (ov.width !== ow || ov.height !== oh) { ov.width = ow; ov.height = oh; }
@@ -1746,15 +1824,27 @@ function draw() {
     const og = ov.getContext('2d');
     const sg = cropSelection.getContext('2d');
     og.clearRect(0, 0, ow, oh);
-    og.fillStyle = 'rgba(0,0,0,.48)';
-    og.fillRect(S.ox, S.oy, S.w * s, S.h * s);
     paintCropSelectionMask(sg, s, s, S.ox, S.oy);
-    og.globalCompositeOperation = 'destination-out';
-    og.drawImage(cropSelection, 0, 0);
+    if (dimOutside) {
+      og.fillStyle = 'rgba(0,0,0,.48)';
+      og.fillRect(S.ox, S.oy, S.w * s, S.h * s);
+      og.globalCompositeOperation = 'destination-out';
+      og.drawImage(cropSelection, 0, 0);
+    } else {
+      og.drawImage(cropSelection, 0, 0);
+      og.globalCompositeOperation = 'source-in';
+      og.fillStyle = 'rgba(0,0,0,.48)';
+      og.fillRect(0, 0, ow, oh);
+    }
     og.globalCompositeOperation = 'source-over';
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(S.ox, S.oy, S.w * s, S.h * s);
+    ctx.clip();
     ctx.drawImage(ov, 0, 0, r.width, r.height);
+    ctx.restore();
   }
-  if (freeCrop && S.tool === 'lasso' && S.lasso && S.lasso.points && S.lasso.points.length) {
+  if (freeCrop && S.lasso && S.lasso.points && S.lasso.points.length) {
     const pts = S.lasso.points;
     ctx.save();
     ctx.beginPath();
@@ -1781,29 +1871,32 @@ function draw() {
     }
     ctx.stroke();
   }
-  if (!freeCrop && (S.tool === 'crop' || S.tool === 'img' || m !== 'in' || !isFull())) {
+  if (S.tool === 'crop' || S.tool === 'img' || m !== 'in' || !isFull() || inv) {
     const X = S.ox + c.x * s,
       Y = S.oy + c.y * s,
       W = c.w * s,
       H = c.h * s;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(S.ox, S.oy, S.w * s, S.h * s);
-    ctx.clip();
-    ctx.fillStyle = 'rgba(0,0,0,.5)';
-    ctx.beginPath();
-    if (m !== 'hole') ctx.rect(S.ox, S.oy, S.w * s, S.h * s);
-    e ? ctx.ellipse(X + W / 2, Y + H / 2, W / 2, H / 2, 0, 0, 7) : ctx.rect(X, Y, W, H);
-    ctx.fill('evenodd');
-    ctx.restore();
+    if (!freeCrop) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(S.ox, S.oy, S.w * s, S.h * s);
+      ctx.clip();
+      ctx.fillStyle = 'rgba(0,0,0,.5)';
+      ctx.beginPath();
+      if (dimOutside) ctx.rect(S.ox, S.oy, S.w * s, S.h * s);
+      shapePath(ctx, X, Y, W, H, kind);
+      ctx.fill('evenodd');
+      ctx.restore();
+    }
     ctx.strokeStyle = '#2f6bff';
     ctx.lineWidth = 2;
-    if (e) {
-      shape(ctx, X, Y, W, H, 1);
+    if (kind === 'ell' || kind === 'heart') {
+      shape(ctx, X, Y, W, H, kind);
       ctx.stroke();
       ctx.setLineDash([5, 4]);
     }
-    shape(ctx, X, Y, W, H, 0);
+    if (freeCrop) ctx.setLineDash([5, 4]);
+    shape(ctx, X, Y, W, H, 'rect');
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.fillStyle = '#fff';
