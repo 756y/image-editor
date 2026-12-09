@@ -607,7 +607,6 @@ const fxCfg = (force) => {
     fps: v('fxfps'),
     dur: +$('#fxdur').value || 0,
     dir: $('#fxdir').value,
-    hz: v('fxhz') || 1,
     rot: k('fxrot'),
     rm: $('#fxrm').value,
     ra: v('fxra'),
@@ -657,24 +656,9 @@ function fxPlan(n, ms, c, px) {
     const tot = om.reduce((a, b) => a + b, 0);
     return { retime: 1, idx, om, N: idx.length, D: tot, fps: (idx.length / tot) * 1000, cycles: 0, T };
   }
-  /* 動作頻率＝頻率拉桿 × 播放速度。循環數必須是整數才接得起來，所以沒指定長度時，會把整段重複 1～6 次，找出最貼近你設定頻率的組合（頻率拉桿才拉得動） */
-  const h = c.hz * c.sp;
-  let k = 1,
-    cyc = Math.max(1, Math.round((h * D0) / 1000));
-  if (!(c.dur > 0) && mo && !c.kfOn) {
-    let be = 1e9;
-    for (let j = 1; j <= 6; j++) {
-      if (j > 1 && j * D0 > 12000) break;
-      const q = Math.max(1, Math.round((h * j * D0) / 1000)),
-        e = Math.abs(q / ((j * D0) / 1000) - h) / h;
-      if (e < be - 1e-9) {
-        be = e;
-        k = j;
-        cyc = q;
-      }
-      if (e < 0.04) break;
-    }
-  }
+  /* 沒有關鍵影格時，動作只做一個循環；快慢完全由「播放速度」控制（單張圖＝2 秒 ÷ 速度，動圖＝原動畫長度 ÷ 速度）。 */
+  const k = 1,
+    cyc = 1;
   const D = D0 * k,
     avg = T / n,
     src = n === 1 ? 30 : cl(Math.round(1000 / Math.max(10, avg)), 1, 60),
@@ -962,7 +946,7 @@ function fxInfo() {
     if (f === 'gif' && p.fps > 50)
       t += '　⚠ GIF 最高約 50 fps，輸出時會自動降到 50；要 60 fps 請改選 APNG／WebP（可動）。';
   }
-  if (!fxMotion(c)) t += '　（頻率、動作幅度要搭配旋轉、縮放等動態特效才有作用）';
+  if (!fxMotion(c)) t += '　（動作幅度要搭配旋轉、縮放等動態特效才有作用）';
   t += '　上方主畫面正在即時預覽；要調整裁切／去背，請切到上方「✂ 去背／裁切」分頁。';
   if (!an) t += '　⚠ 目前輸出格式是靜態圖，特效不會套用，請改選 GIF／APNG／WebP（可動）。';
   h.textContent = t;
@@ -1433,6 +1417,16 @@ $('#kfon').onchange = () => {
   fxInfo();
   fxOut();
 };
+/* 取消「啟用動畫加工」時，關鍵影格也一起關掉（關鍵影格資料保留，重新勾選就能接著用） */
+$('#fxon').addEventListener('change', () => {
+  if ($('#fxon').checked || !KF.on) return;
+  KF.on = 0;
+  KF.play = 0;
+  $('#kfon').checked = false;
+  kfSync();
+  fxInfo();
+  fxOut();
+});
 $('#kfdur').onchange = () => {
   const v = Math.max(0.2, +$('#kfdur').value || 2);
   kfPush();

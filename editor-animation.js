@@ -816,9 +816,12 @@ async function gfBake() {
       name: S.name,
       state: stateStr(),
       fx: $$('#fxp input,#fxp select').map((e) => [e, e.value, e.checked]),
+      kf: kfSave(),
     };
     EX.s1 = null;
     gfAdopt(out, S.name);
+    /* 關鍵影格已經烘進影格裡，一併清掉，免得重新啟用時再套用一次 */
+    kfReset(KF0);
     GE.bk = bk;
     gfUI();
     msg('烘焙完成：' + out.length + ' 格。去背／裁切／色彩／特效設定已重設；不滿意可按「還原烘焙前」。');
@@ -889,6 +892,7 @@ function gbundo() {
   fxOut();
   GE.u = [];
   GE.r = [];
+  if (b.kf) kfReset(b.kf);
   gfAfter(b.snap.sel, b.snap.cur);
   msg('已還原到烘焙前。');
 };
@@ -1060,7 +1064,7 @@ const KF0 = { on: 0, dur: 2, items: [], sel: -1, t: 0, edit: 1, z: 1, px: 0, py:
     px: KF.px,
     py: KF.py,
   });
-function kfLoad(o) {
+function kfLoadState(o) {
   Object.assign(KF, {
     on: o.on,
     dur: o.dur,
@@ -1083,6 +1087,33 @@ function kfLoad(o) {
   kfSync();
   kfUI();
   fxInfo();
+}
+/* 直接套用一份關鍵影格狀態（烘焙／還原烘焙用） */
+function kfReset(o) {
+  Object.assign(KF, {
+    on: o.on,
+    dur: o.dur,
+    items: o.items.map((k) => ({ ...k })),
+    sel: o.sel,
+    t: o.t,
+    play: 0,
+    edit: o.edit,
+    u: [],
+    r: [],
+    z: o.z,
+    px: o.px,
+    py: o.py,
+    dirty: 1,
+    src: null,
+    ssig: '',
+    G: null,
+  });
+  $('#kfon').checked = !!o.on;
+  $('#kfdur').value = o.dur;
+  kfSync();
+  kfUI();
+  fxInfo();
+  window.syncFeatureTabIcons?.();
 }
 async function waitReady() {
   for (let i = 0; i < 400; i++) {
@@ -1187,7 +1218,7 @@ function openClip(id, force) {
       c.frames.map((f) => ({ d: f.d, ms: f.ms })),
       c.name
     );
-  kfLoad(c.snap ? c.snap.kf : KF0);
+  kfLoadState(c.snap ? c.snap.kf : KF0);
   c.thd = S.fr.length ? S.fr[0].d : 0;
   renderAll();
   pvDraw();

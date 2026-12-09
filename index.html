@@ -2122,7 +2122,7 @@ body.pro #pool > #pg {
 <label class="r"><span>雜訊平滑</span><input type="range" id="ns" min="0" max="4" value="1"><b></b></label>
 <label class="r"><span>去白邊</span><input type="range" id="eg" min="0" max="8" value="2"><b></b></label>
 <label class="r"><span>清除雜點</span><input type="range" id="sp" min="0" max="300" value="0" data-u=" 像素"><b></b></label>
-<label class="r pgr"><span>主體補縫</span><input type="range" id="pg" min="0" max="40" value="5"><b></b></label>
+<label class="r pgr"><span>主體補縫</span><input type="range" id="pgap" min="0" max="40" value="5"><b></b></label>
 </details>
 <h4>🧽 擦掉／🖌 補回</h4>
 <label class="r"><span>筆刷大小</span><input type="range" id="br" min="4" max="160" value="30"><b></b></label>
@@ -2159,7 +2159,6 @@ body.pro #pool > #pg {
 <dt>固定影格率</dt><dd>不勾＝沿用原本的影格時間；勾選＝重新取樣成你指定的 fps（每秒幾格）。fps 越高越滑順、檔案越大。最高 60 fps。但 GIF 格式本身最高約 50 fps（瀏覽器限制），要 60 fps 請輸出 APNG 或 WebP（可動）。</dd>
 <dt>長度（秒）</dt><dd>留空＝動圖用原本長度（會跟著速度改變）、靜態圖用 2 秒。填數字可以直接指定整段動畫多長。</dd>
 <dt>播放方向</dt><dd>順播、倒放，或來回播放（正放一次再倒放一次）。</dd>
-<dt>頻率</dt><dd>動作每秒循環幾次（Hz）。程式會自動取整數個循環，讓動畫頭尾接得起來、不會跳一下。</dd>
 <dt>旋轉</dt><dd>持續順／逆時針轉，或左右來回擺動。「完整容納」會自動縮小，轉的時候不會被切掉角。</dd>
 <dt>整體縮放</dt><dd>整張圖忽大忽小（像呼吸）。幅度是放大縮小的百分比。</dd>
 <dt>局部放大／縮小</dt><dd>像放大鏡（凸）或擠壓（凹）的鏡頭效果，只影響一個圓形區域。鏡頭強度會隨時間一收一放（放大或縮小的力道從 0 變到你設的強度再回來），也可以選兩者交替，調整位置與範圍，或讓鏡頭繞圈移動。</dd>
@@ -2178,7 +2177,6 @@ body.pro #pool > #pg {
 <label class="r"><span>播放速度</span><input type="range" id="fxsp" min="10" max="500" value="100" data-u="%"><b></b></label>
 <label class="ck"><input type="checkbox" id="fxfix">固定影格率（重新取樣）</label>
 <label class="r"><span>影格率</span><input type="range" id="fxfps" min="1" max="60" value="30" data-u=" fps"><b></b></label>
-<label class="r"><span>頻率</span><input type="range" id="fxhz" min="0.1" max="10" step="0.1" value="1" data-u=" Hz"><b></b></label>
 <div class="g2"><label>長度（秒）<input type="number" id="fxdur" min="0.1" step="0.1" placeholder="自動"></label>
 <label>方向<select id="fxdir"><option value="fw">順播</option><option value="rev">倒放</option><option value="pp">來回播放</option></select></label></div>
 </details>

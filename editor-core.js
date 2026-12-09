@@ -720,7 +720,7 @@ function subj(data, w, h, FB, prm) {
   /* 填洞：線條圍起來的內部（含和背景同色的白色）也算主體。
     ①小補縫：線條膨脹 r1 後仍被圍住的區域＝內部（再把多算的外圈長回去，邊緣不會多出白框）
     ②大缺口：用膨脹 r 後仍被圍住的「大塊區域」當內部核心，再往外長回 r 格 */
-  const r = Math.round((prm.pg * Math.min(w, h)) / 1000),
+  const r = Math.round((prm.pgap * Math.min(w, h)) / 1000),
     r1 = Math.max(1, Math.round(r * 0.35));
   const q = new Int32Array(n);
   const flood = (blk, E) => {
@@ -1420,7 +1420,7 @@ const CUT_IDS = [
   'ns',
   'eg',
   'sp',
-  'pg',
+  'pgap',
   'soft',
   'contig',
   'prot',
@@ -1930,7 +1930,7 @@ function sigs() {
     m = v('cmode'),
     ob = sg(v('ns'), S.keys, v('tol')),
     fb = sg(S.seeds, v('gt')),
-    pr = sg(m, v('contig'), v('prot'), v('pg'), v('ns'), S.keys, v('tol'), m === 'flat' ? fb : 0),
+    pr = sg(m, v('contig'), v('prot'), v('pgap'), v('ns'), S.keys, v('tol'), m === 'flat' ? fb : 0),
     full = sg(
       SIG_IDS.map(v),
       S.keys,

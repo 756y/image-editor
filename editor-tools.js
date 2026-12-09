@@ -1344,7 +1344,7 @@ $('#rbr').onclick = () => {
   strokeEnd();
   refresh(1);
 };
-['tol', 'er', 'fe', 'soft', 'contig', 'hw', 'sm', 'sp', 'prot', 'at', 'eg', 'pg', 'gt', 'ns', 'lg', 'lt'].forEach(
+['tol', 'er', 'fe', 'soft', 'contig', 'hw', 'sm', 'sp', 'prot', 'at', 'eg', 'pgap', 'gt', 'ns', 'lg', 'lt'].forEach(
   (i) => ($('#' + i).oninput = soon)
 );
 ['hard', 'cuton'].forEach((i) => ($('#' + i).oninput = lite));
