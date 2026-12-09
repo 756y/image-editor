@@ -1287,6 +1287,7 @@ function kfVals2() {
   $('#kfpl').textContent = KF.play ? '⏸' : '▶';
   $('#kfun').disabled = !KF.u.length;
   $('#kfrd').disabled = !KF.r.length;
+  histUI();
   labels();
 }
 function kfPH() {
@@ -1882,4 +1883,5 @@ function setMode(m) {
   if (m === 'gif') gfEnter();
   else gfLeave();
   fxOut();
+  histUI();
 }

@@ -185,6 +185,14 @@ label.r b {
   width: 100%;
   min-width: 0;
 }
+#kfpr {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  font-size: 15px;
+  padding: 9px 10px;
+  min-height: 40px;
+}
 #msg {
   color: var(--m);
   min-height: 20px;
@@ -726,9 +734,7 @@ body.mcut #fxp {
   display: none !important;
 }
 body.mfx .cutp,
-body.mfx #tools .tg,
-body.mfx #undo,
-body.mfx #redo {
+body.mfx #tools .tg {
   display: none !important;
 }
 body.mfx #stage {
@@ -781,9 +787,7 @@ body.mfx #stage {
   cursor: default;
 }
 body.mgf .cutp,
-body.mgf #tools .tg,
-body.mgf #undo,
-body.mgf #redo {
+body.mgf #tools .tg {
   display: none !important;
 }
 body.mgf #cv {
@@ -1022,17 +1026,6 @@ body.pro header {
 }
 header .tabs {
   margin: 0 auto;
-}
-body.pro main {
-  display: grid;
-  grid-template-columns: 230px minmax(0, 1fr) 370px;
-  grid-template-rows: minmax(0, 1fr) 170px;
-  grid-template-areas: "pool stage insp" "tl tl insp";
-  flex: 1;
-  min-height: 0;
-  height: auto;
-  padding: 8px;
-  gap: 8px;
 }
 #pool {
   grid-area: pool;
@@ -1480,14 +1473,6 @@ body.pro #cinsp .panel > details > .cp:first-of-type {
     right: auto;
   }
 }
-body.pro main {
-  grid-template-rows: minmax(0, 1fr) 230px;
-}
-@media (max-width: 820px) {
-  #tl {
-    height: 200px !important;
-  }
-}
 #pg {
   display: flex !important;
   flex-direction: column;
@@ -1750,15 +1735,7 @@ body.pro main {
   background: var(--m);
   opacity: 0.6;
 }
-body.pro main {
-  grid-template-columns: 260px minmax(0, 1fr) 370px;
-  grid-template-rows: minmax(0, 1fr) var(--th, 240px);
-}
 @media (max-width: 820px) {
-  body.pro #tl {
-    height: var(--th, max(230px, 34vh)) !important;
-    flex: none;
-  }
   #tl .ph2 > span:not(#ctx) {
     display: none;
   }
@@ -1884,6 +1861,222 @@ body.pro main {
     bottom: 84px;
   }
 }
+
+/* ===== 版面 v2：電腦／手機共用的「不重疊」剪輯室版面 =====
+   原則：
+   1. 只有「畫面」會伸縮，影格列、關鍵影格列、工具列永遠完整顯示，絕不被時間軸蓋住。
+   2. 中間欄自己限制在格子裡（超出時欄內捲動），不會溢出到下方的時間軸後面。
+   3. 時間軸高度有上下限（拖曳、收合都不會蓋到畫面），分隔條可拖曳／點一下收合／連點兩下復原。 */
+.tlh {
+  display: none !important;
+}
+#tlsplit {
+  grid-area: split;
+  flex: none;
+  display: grid;
+  place-items: center;
+  height: 10px;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
+}
+#tlsplit i {
+  width: 56px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--m);
+  opacity: 0.45;
+  transition: opacity 0.15s, background 0.15s;
+}
+#tlsplit:hover i,
+#tlsplit:focus-visible i,
+#tlsplit.drag i {
+  opacity: 1;
+  background: var(--a);
+}
+body.pro #cstage {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+body.pro #cstage > * {
+  flex: none;
+  min-width: 0;
+}
+body.pro #cstage > #stage {
+  flex: 1 1 0;
+  min-height: 150px;
+  height: auto;
+}
+body.pro #cstage > #strip {
+  max-height: 132px;
+  min-height: 88px;
+}
+body.pro #cstage > #kfbar {
+  max-height: 46%;
+  overflow-y: auto;
+}
+body.pro #cstage > #msg {
+  min-height: 0;
+  font-size: 12px;
+  line-height: 1.3;
+}
+body.pro #cstage > #msg:empty {
+  display: none;
+}
+body.pro #tl {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+body.pro #tl #tk {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+body.pro.tl-min #tl #tk {
+  display: none !important;
+}
+body.pro #cinsp,
+body.pro #pool {
+  min-height: 0;
+  overflow: hidden;
+}
+body.pro #cinsp > .panel {
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+body.pro #pool > #pg {
+  min-height: 0;
+}
+@media (min-width: 821px) {
+  body.pro main {
+    --tl-eff: clamp(44px, var(--tlh, 240px), calc(100dvh - 450px));
+    display: grid;
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+    overflow: hidden;
+    padding: 8px;
+    gap: 0 8px;
+    grid-template-columns: clamp(210px, 17vw, 270px) minmax(0, 1fr) clamp(320px, 27vw, 390px);
+    grid-template-rows: minmax(0, 1fr) 10px var(--tl-eff);
+    grid-template-areas: "pool stage insp" "split split insp" "tl tl insp";
+  }
+  body.pro.tl-min main {
+    --tl-eff: 42px;
+  }
+  /* 筆刷／工具按鈕在上一排，上一步・下一步・底色在下一排，不再擠在同一列 */
+  body.pro #tools {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  body.pro #tools .tg2 {
+    flex: none;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  body.pro #tools .tg2::-webkit-scrollbar {
+    display: none;
+  }
+}
+@media (max-width: 820px) {
+  body.pro main {
+    --tl-eff: clamp(44px, var(--tlh, 30dvh), calc(100dvh - 480px));
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+    overflow: hidden;
+    padding: 4px;
+    gap: 4px;
+  }
+  body.pro.tl-min main {
+    --tl-eff: 42px;
+  }
+  body.pro #cstage {
+    flex: 1 1 0;
+    order: 1;
+    position: relative;
+    padding: 0;
+    gap: 5px;
+  }
+  body.pro #cstage > #stage {
+    min-height: 150px;
+  }
+  body.pro #cstage > #strip {
+    min-height: 84px;
+    max-height: 112px;
+  }
+  body.pro #cstage > #kfbar {
+    max-height: 40%;
+  }
+  /* 工具列：一排橫向可滑動，少佔一排高度，按鈕加大方便手指點 */
+  body.pro #tools {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    overflow: visible;
+  }
+  body.pro #tools .tg,
+  body.pro #tools .tg2 {
+    display: flex;
+    flex: none;
+    gap: 4px;
+    overflow: visible;
+  }
+  body.pro #tools .tg2 {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  body.pro #tools .tg2::-webkit-scrollbar {
+    display: none;
+  }
+  body.pro #tools .tg button {
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+  body.pro #tools .pv {
+    margin-left: 0;
+  }
+  body.pro #pool,
+  body.pro #cinsp {
+    order: 2;
+    height: auto;
+    max-height: min(var(--sh, 42dvh), 56dvh);
+  }
+  body.pro #tlsplit {
+    order: 3;
+    height: 22px;
+  }
+  body.pro #tlsplit i {
+    width: 64px;
+    height: 5px;
+  }
+  body.pro #tl {
+    order: 4;
+    flex: none;
+    height: var(--tl-eff) !important;
+  }
+  body.pro.sh-pool #tl,
+  body.pro.sh-insp #tl,
+  body.pro.sh-pool #tlsplit,
+  body.pro.sh-insp #tlsplit {
+    display: none;
+  }
+}
 </style></head><body class="mcut pro">
 <div id="toast" class="hide" role="status" aria-live="polite" title="點一下關閉"></div>
 <header><h1>圖片剪輯室</h1>
@@ -1899,7 +2092,7 @@ body.pro main {
 <div class="bar" id="cropInvBar" style="grid-column:1/-1;margin:2px 0 6px;align-items:center;flex-wrap:wrap"><button type="button" id="cropInvert" title="反選：保留／處理的範圍改成形狀以外的部分">反選範圍</button><span class="hint">把範圍反過來：形狀內外互換</span></div>
 <div class="bar hide" id="lassoModes" style="grid-column:1/-1;margin:2px 0 6px;align-items:center;flex-wrap:wrap"><span class="hint">自由形狀：</span><button type="button" id="lassoAdd" class="on">新增選區</button><button type="button" id="lassoDel">刪除選區</button><span class="hint">新增：抓住選區拖曳＝移動，在空白處拖曳＝圈選新範圍；刪除：拖曳圈出要扣掉的範圍</span></div>
 <label id="cropXLabel">x<input type="number" id="cx"></label><label id="cropYLabel">y<input type="number" id="cy"></label><label id="cropWLabel">寬<input type="number" id="cw" min="1"></label><label id="cropHLabel">高<input type="number" id="ch" min="1"></label></div>
-<label class="r" id="cropImageScaleLabel"><span>圖片大小</span><input type="range" id="ik" min="10" max="400" value="100" data-u="%"><b></b></label><div class="bar" style="margin-top:6px"><button type="button" id="fit">圖片完整放入</button><button type="button" id="fill">圖片填滿框</button><button type="button" id="mid">圖片置中</button><button type="button" id="cfull">重設為整張</button></div></details>
+<label class="r" id="cropImageScaleLabel"><span>圖片大小</span><input type="range" id="ik" min="10" max="400" value="100" data-u="%"><b></b></label><div class="bar" style="margin-top:6px"><button type="button" id="fit">圖片完整放入</button><button type="button" id="fill">圖片填滿框</button><button type="button" id="mid">圖片置中</button><button type="button" id="cfull">重設為整張</button></div><div class="bar" style="margin-top:6px"><button type="button" id="flipx" title="左右（水平）翻轉全部影格">↔ 左右翻轉</button><button type="button" id="flipy" title="上下（垂直）翻轉全部影格">↕ 上下翻轉</button><span class="hint">圖片／動圖全部影格一起翻轉，可撤銷</span></div></details>
 <details open class="cutp"><summary><span>② 去背</span><button type="button" class="ib" aria-label="說明" title="說明">i</button></summary><div class="hbox hide"><dl><dt>💧 吸色</dt><dd>點圖上的任一點，把該點顏色設為「背景色」，並立即重新去背。</dd><dt>🧽 擦掉／🖌 補回</dt><dd>用筆刷手動把某處擦成透明，或把被誤去掉的地方補回原圖。優先於自動去背的結果。</dd><dt>預覽底色</dt><dd>只影響畫面上看到的底色（棋盤＝透明、白、黑、灰、紅），不會寫進輸出檔，方便檢查邊緣有沒有殘色。</dd><dt>啟用去背</dt><dd>取消勾選就不做任何去背，保留原圖。</dd><dt>背景色／自動取樣四角</dt><dd>要被去掉的顏色。「自動取樣」從四個角落猜；也可用色盤或「💧 吸色」指定。</dd><dt>容許誤差</dt><dd>和背景色差多少以內都算背景。越大去得越多（也越容易傷到主體），JPG 有壓縮雜訊時要調高。</dd><dt>邊緣收縮</dt><dd>把去背範圍往主體內推進幾像素，用來切掉殘留的背景色白邊。</dd><dt>羽化</dt><dd>讓邊緣由透明漸變到不透明，數值越大越柔。</dd><dt>筆刷大小</dt><dd>擦掉／補回的筆刷直徑（螢幕像素）。</dd><dt>半透明去色</dt><dd>邊緣像素是「主體色混背景色」時，反推還原主體色並產生半透明，可消除光暈或白邊。陰影、玻璃類效果建議開著。</dd><dt>只去外圍相連背景</dt><dd>只去掉「從圖片邊緣連進來、夠大塊」的背景；人物衣服、頭髮、輪廓線裡面就算有同色（例如黑外套 vs 黑框）也一定保留。細線不會被當成背景的通道；兩種背景色交界的灰階雜色會一起去掉。不勾選則整張圖所有相近色都去掉。</dd><dt>硬邊（無半透明）</dt><dd>把半透明一律改為全透明或全不透明，適合像素圖或要輸出 GIF。</dd><dt>筆刷套用全部影格</dt><dd>動態圖用：勾選時，擦掉／補回會同一位置套用到每一格；取消則只改目前這一格。</dd><dt>✨ 智慧取樣</dt><dd>由外往內逐層找背景色（例如黑框→框內灰底），只收「去掉後確實有一大塊面積」的顏色。吸色時取周圍相近色的平均，GIF 抖色也準。</dd><dt>吸色時加入清單（多色去背）</dt><dd>勾選後，每吸一個顏色就加入背景色清單（上方色塊）；不勾選則每次取代。點色塊可移除。適合背景有兩種以上顏色，或有漸層、陰影的圖。</dd><dt>判斷方式：顏色距離</dt><dd>用顏色接近程度判斷背景，適用大多數圖片。</dd><dt>判斷方式：色相（綠幕／藍幕）</dt><dd>只看「顏色種類」，不管明暗，所以綠幕上深淺不一的綠都能去掉；開啟「半透明去色」還會順便去除主體邊緣的綠色反光。需要先吸到背景色。</dd><dt>色相寬度</dt><dd>（色相模式）和背景色相差幾度以內都算背景，越大去得越多。</dd><dt>最低飽和度</dt><dd>（色相模式）太灰、太淡的顏色不算背景，用來保護主體裡的白、灰、黑。</dd><dt>黑白灰容許誤差</dt><dd>（色相模式）背景色若吸到黑、白、灰這類沒有色相的顏色，會改用顏色距離比對，這個數值就是容許誤差，越大去得越多。</dd><dt>雜訊平滑（顆粒背景）</dt><dd>判斷「是不是背景」前先把圖輕微模糊，背景有顆粒雜訊（噴點）時，不會留下一點一點的殘渣。只影響判斷，不會把主體變模糊。通常 1～3。</dd><dt>漸層背景</dt><dd>判斷方式選「漸層背景」，用💧在背景上點一下，會沿著沒有線條、顏色平緩變化的區域擴張，碰到線條就停。平坦度越大擴張越遠，漏進主體時調小。適合背景是漸層、又和主體顏色很接近的圖。線條旁的暈圈也會一起去掉。</dd><dt>邊緣強化（去白邊）</dt><dd>沿著去掉的背景邊緣，把殘留的白邊／背景色邊還原成半透明（去污染）。0＝關閉，白邊明顯就調大，通常 2～4。線條內被保護的區域不受影響。</dd><dt>🛡 保護主體／主體補縫</dt><dd>自動找出中央主體，並把「線條圍起來的內部」也一起保護，所以人物是白色、背景也是白色時，線條內的白色不會被吸色去掉。線條有缺口、內部被去掉時把「主體補縫」調大；背景角落（例如髮絲縫隙）殘留白塊時調小。</dd><dt>清除雜點</dt><dd>去背後，把面積小於這個像素數的零星小碎塊清掉。0＝不清除。</dd><dt>判斷方式：線稿（白色角色）</dt><dd>把「線稿顏色」當成牆，牆外全部清掉（不分顏色，不用吸色），牆內保留。適合白色背景＋白色角色。</dd><dt>缺口封閉／線條判定</dt><dd>線稿模式用。缺口封閉：自動堵住線條上的小缺口。線條判定：顏色和線稿顏色多接近才算線。</dd><dt>✏️ 封口線／清除封口線</dt><dd>線稿模式用。在大缺口（例如身體被畫面切掉的下緣）畫一筆把它接起來，所有影格共用。</dd><dt>半透明去色與筆刷</dt><dd>勾選時，筆刷只擦「下筆那一點的顏色」，請從要擦的色塊上開始塗；換另一種顏色時放開再點一次。取消勾選則整塊擦成全透明。</dd><dt>🪄 整塊清除</dt><dd>搭配「擦掉」（預設開啟）：在筆刷圈住的範圍內找最多的顏色，把相連的同色色塊整塊清掉，不必點得很準；按住拖曳可連續清。筆刷大小就是點選範圍。取消勾選則改為一般塗抹擦除。</dd><dt>筆刷容差</dt><dd>多接近下筆顏色才會擦掉。沒擦乾淨就調高，吃到線就調低。</dd><dt>🔒 線稿顏色／自動偵測</dt><dd>筆刷擦除時要保留的線條顏色，線稿模式也用它當牆。</dd><dt>清除筆刷痕跡</dt><dd>清掉所有手動擦掉／補回，回到純自動去背結果。</dd></dl></div>
 <label class="ck"><input type="checkbox" id="cuton" checked>啟用去背</label>
 
@@ -1973,7 +2166,7 @@ body.pro main {
 <details class="sub" open id="kfp"><summary><span>🎬 關鍵影格（補間）</span></summary>
 <label class="ck"><input type="checkbox" id="kfon">啟用關鍵影格</label>
 <p class="hint" id="kfst">用法：在時間軸選一個時間，到上方畫面拖動圖片（可以拖到畫面外），就會自動打上關鍵影格；換另一個時間再拖，中間自動補間。畫面外的部分在編輯視圖會淡淡顯示。</p>
-<div class="g2"><label>長度（秒）<input type="number" id="kfdur" min="0.2" step="0.1" value="2"></label><label>這段補間<select id="kfez"><option value="lin">線性（等速）</option><option value="ease">緩入緩出</option><option value="in">緩入（慢→快）</option><option value="out">緩出（快→慢）</option><option value="curve">平滑曲線</option><option value="hold">停格（直接跳）</option></select></label><label style="grid-column:1/-1">快速範本（會取代現有關鍵影格，可還原）<select id="kfpr"><option value="">選一個範本…</option><option value="lr">從左邊畫面外 → 右邊畫面外</option><option value="rl">從右邊畫面外 → 左邊畫面外</option><option value="tb">從上方畫面外 → 下方畫面外</option><option value="bt">從下方畫面外 → 上方畫面外</option><option value="zin">由小放大＋淡入</option><option value="zout">縮小＋淡出</option></select></label></div>
+<div class="g2"><label>長度（秒）<input type="number" id="kfdur" min="0.2" step="0.1" value="2"></label><label>這段補間<select id="kfez"><option value="lin">線性（等速）</option><option value="ease">緩入緩出</option><option value="in">緩入（慢→快）</option><option value="out">緩出（快→慢）</option><option value="curve">平滑曲線</option><option value="hold">停格（直接跳）</option></select></label><label style="grid-column:1/-1">快速範本<select id="kfpr"><option value="">選一個範本…</option><option value="lr">從左邊畫面外 → 右邊畫面外</option><option value="rl">從右邊畫面外 → 左邊畫面外</option><option value="tb">從上方畫面外 → 下方畫面外</option><option value="bt">從下方畫面外 → 上方畫面外</option><option value="zin">由小放大＋淡入</option><option value="zout">縮小＋淡出</option></select></label></div>
 <label class="r"><span>位置 X</span><input type="range" id="kfx" min="-300" max="300" value="0" data-u="%"><b></b></label><label class="r"><span>位置 Y</span><input type="range" id="kfy" min="-300" max="300" value="0" data-u="%"><b></b></label><label class="r"><span>縮放</span><input type="range" id="kfs" min="5" max="500" value="100" data-u="%"><b></b></label><label class="r"><span>旋轉</span><input type="range" id="kfr" min="-720" max="720" value="0" data-u="°"><b></b></label><label class="r"><span>不透明度</span><input type="range" id="kfo" min="0" max="100" value="100" data-u="%"><b></b></label>
 <p class="hint">數值是這個時間點的狀態；拉動就會在這個時間自動建立或修改關鍵影格。位置以畫面寬高的百分比計，±100% 剛好整張移出畫面。</p></details>
 <details class="sub" open><summary><span>速度與影格</span></summary>
@@ -2015,6 +2208,8 @@ body.pro main {
 <label class="ck"><input type="checkbox" id="fxfs">閃白</label>
 <label class="r"><span>閃白強度</span><input type="range" id="fxfa" min="10" max="100" value="60" data-u="%"><b></b></label>
 </details>
+<h4>套用成影格</h4><p class="hint">動畫加工（含關鍵影格）調好後，可以直接在這裡按烘焙，變成真正的影格，不用切到影格分頁。</p>
+<div class="bar"><button type="button" class="gbake">🔥 烘焙成影格</button><button type="button" class="gbund hide">↶ 還原烘焙前</button></div>
 </details>
 <details open id="gfp"><summary><span>④ 動圖編輯</span><button type="button" class="ib" aria-label="說明" title="說明">i</button></summary><div class="hbox hide"><p class="hint">把多張圖片組成 GIF／APNG／WebP 動圖，或打開現有動圖逐格修改。去背／裁切／色彩調整仍然有效，輸出時照常套用。</p><dl>
 <dt>＋ 加入圖片／動圖</dt><dd>可一次選很多張（勾「依檔名排序」會照 1、2、10 的數字順序排）。也可以直接把檔案拖到畫面或下方縮圖列。第一次加入時，第一張圖決定畫布大小；之後尺寸不同的圖依「尺寸不同時」處理：完整放入（留透明邊）、填滿（裁掉多的）、拉伸。丟進來的 GIF／APNG／WebP 會展開成它的每一格。</dd>
@@ -2028,7 +2223,7 @@ body.pro main {
 <dt>🔥 烘焙</dt><dd>「動畫加工」（旋轉、鏡頭、波浪…）會產生新的影格，不是原本那幾格，所以無法逐格編輯。按「烘焙」就會把目前的去背、裁切、色彩調整、動畫加工的結果變成真正的影格，之後可以像一般影格一樣刪、換序、改時長。烘焙後這些設定會歸零（結果已經畫進影格），按「還原烘焙前」可以整個退回去。</dd>
 </dl></div>
 <p class="hint" id="ginfo"></p><p class="hint" id="gwarn" style="color:var(--w)"></p>
-<div class="bar"><button type="button" class="pri" id="gadd">＋ 加入圖片／動圖</button><input type="file" id="gfile" accept="image/*,.apng,.webp,.gif,.bmp,.avif" multiple hidden><button type="button" id="gun" class="hb" title="還原（Ctrl+Z）">↶ 還原</button><button type="button" id="gre" class="hb" title="重做（Ctrl+Y）">↷ 重做</button></div>
+<div class="bar"><button type="button" class="pri" id="gadd">＋ 加入圖片／動圖</button><input type="file" id="gfile" accept="image/*,.apng,.webp,.gif,.bmp,.avif" multiple hidden></div>
 <div class="g2" style="margin-top:6px"><label style="grid-column:1/-1">尺寸不同時<select id="gfit"><option value="contain">完整放入（留透明邊）</option><option value="cover">填滿（裁掉多的部分）</option><option value="stretch">拉伸變形</option></select></label>
 <label>插入位置<select id="gpos"><option value="end">最後面</option><option value="after">選取之後</option><option value="before">選取之前</option></select></label>
 <label>新圖每格 ms<input type="number" id="gnms" min="1" step="10" value="100"></label>
@@ -2045,8 +2240,8 @@ body.pro main {
 <label class="r"><span>整體速度</span><input type="range" id="gspd" min="10" max="500" value="100" data-u="%"><b></b></label><p class="hint">拉動就會即時改變所有影格的時間，不用按套用；100% 是拉之前的速度。</p>
 <h4>循環</h4>
 <div class="g2"><label style="grid-column:1/-1">播放次數<select id="gloop"><option value="0">無限循環</option><option value="1">只播放一次（不循環）</option><option value="n">指定次數…</option></select></label><label id="gloopr" class="hide" style="grid-column:1/-1">總次數<input type="number" id="gloopn" min="2" max="65535" value="3"></label></div>
-<h4>套用成影格</h4><p class="hint">要編輯「動畫加工」的結果，或把目前的去背／裁切／色彩調整真正畫進影格，按烘焙。</p>
-<div class="bar"><button type="button" id="gbake">🔥 烘焙成影格</button><button type="button" id="gbund" class="hide">↶ 還原烘焙前</button></div>
+<h4>套用成影格</h4><p class="hint">要編輯「動畫加工」的結果，或把目前的去背／裁切／色彩調整真正畫進影格，按「烘焙」。</p>
+<div class="bar"><button type="button" class="gbake">🔥 烘焙成影格</button><button type="button" class="gbund hide">↶ 還原烘焙前</button></div>
 </details>
 <details open><summary><span>⑤ 輸出</span><button type="button" class="ib" aria-label="說明" title="說明">i</button></summary><div class="hbox hide"><p class="hint">去背 → 色彩調整 → 裁切 → （自動裁掉透明邊）→ 縮放 → 編碼輸出。動態圖的每一個影格都會依序走完整個流程，靜態圖則只有一格。</p><dl><dt>影格列（⏸／▶、滑桿）</dt><dd>動態圖才會出現。暫停後可拖滑桿逐格檢查；靜態格式只輸出目前停住的那一格。</dd><dt>PNG／JPG／WebP（靜態）</dt><dd>只輸出目前顯示的那一格。PNG 無損可透明；JPG 不支援透明，會填上「JPG 底色」；WebP 可透明、檔案較小。</dd><dt>GIF（可動）</dt><dd>輸出全部影格。透明只有「有或無」，最多 255 色，半透明會被切掉，建議開「硬邊」。</dd><dt>APNG（可動）</dt><dd>動態 PNG，無損且支援半透明，畫質最好但檔案較大。</dd><dt>WebP（可動）</dt><dd>動態 WebP，檔案小且支援半透明；需用 Chrome 或 Edge 輸出。</dd><dt>品質</dt><dd>JPG／WebP 的壓縮品質，越低檔案越小、越模糊。</dd><dt>寬、高／鎖定比例</dt><dd>最終輸出的像素尺寸；鎖定時改一邊會自動換算另一邊。</dd><dt>像素風縮放</dt><dd>縮放時不做平滑（最近鄰），像素圖放大縮小不會變糊。</dd><dt>自動裁掉透明邊</dt><dd>「透明邊」就是去背後，主體四周多出來的一圈全透明空白。勾選後輸出時會自動裁到剛好包住主體；動態圖會取所有影格的聯集，所以動畫不會抖動。勾選後，寬高欄位當成縮放比例使用，實際尺寸以輸出結果為準。</dd><dt>檔案上限</dt><dd>填數字並選單位（KB／MB）。超過上限時「只縮小尺寸」，畫質維持你設定的值、不另外壓低；會自動找出剛好不超過上限的最大尺寸。KB 填到 1000 以上會自動換成 MB，檔案大小也會自動用 KB／MB／GB 顯示；留空＝不限。</dd><dt>播放次數（GIF／APNG／WebP）</dt><dd>無限循環、只播放一次（不循環）、或指定總次數；在「🎞 動圖編輯」分頁也能設定，兩邊同步。</dd><dt>輸出速度</dt><dd>輸出動圖時會用多個執行緒同時處理特效與編碼，畫質和檔案內容不變；不透明的 GIF 還會只存影格之間有變動的區域（顯示結果完全一樣，檔案更小）。</dd><dt>輸出進度條</dt><dd>按下輸出後，按鈕下方會顯示目前步驟與百分比。處理好的影格會暫存：只改輸出尺寸、檔案上限、品質或重按輸出時，不必從頭處理；改了裁切或特效才會重算。</dd></dl><p class="hint">讀取動態圖需要新版 Chrome、Edge 或 Safari；Firefox 只會讀入第一格。輸出動態 WebP 需要 Chrome 或 Edge。所有處理都在你的瀏覽器內完成，圖片不會上傳。</p></div>
 <div class="g2"><label>格式<select id="fmt"><option value="png">PNG</option><option value="jpg">JPG</option><option value="webp">WebP（靜態）</option><option value="gif">GIF（可動）</option><option value="apng">APNG（可動）</option><option value="wa">WebP（可動）</option></select></label>
@@ -2056,7 +2251,7 @@ body.pro main {
 <label>檔案上限<input type="number" id="mk" min="0" step="any" placeholder="不限"><select id="mku" aria-label="單位"><option value="KB">KB</option><option value="MB">MB</option></select></label><label><input type="checkbox" id="trim">自動裁掉透明邊</label><label id="jr">JPG 底色<input type="color" id="jc" value="#ffffff"></label>
 <label id="lpl" style="grid-column:1/-1">播放次數<select id="lpm"><option value="0">無限循環</option><option value="1">只播放一次（不循環）</option><option value="n">指定次數…</option></select></label><label id="lpr" class="hide" style="grid-column:1/-1">總次數<input type="number" id="lpn" min="2" max="65535" value="3"></label></div>
 <p class="hint" id="fh"></p><p class="hint" id="fxo"></p><div class="bar"><button class="pri" id="go">輸出</button></div><div id="xp" class="hide" aria-live="polite"><div class="xt"><span id="xpt"></span><span id="xpp"></span></div><div class="xk"><i id="xpb"></i></div></div><div id="res"></div></details>
-</div></div><section id="tl"><div class="ph2"><span>時間軸 <b class="sub2" id="tcnt"></b></span><select id="mgs" title="合併後的最長邊（越小越快、檔案越小）" style="min-height:0;padding:3px 6px"><option value="480">合併 480px</option><option value="720" selected>合併 720px</option><option value="1080">合併 1080px</option><option value="0">合併 原尺寸</option></select><button type="button" id="mg" class="pri">🔗 合併成一個</button><button type="button" id="exa">⤓ 逐一導出</button></div><div id="tk"></div></section></main><nav id="bnav" class="tabs"></nav>
+</div></div><div id="tlsplit" role="separator" aria-orientation="horizontal" tabindex="0" title="拖曳調整時間軸高度；點一下收合／展開；連點兩下恢復預設"><i></i></div><section id="tl"><div class="ph2"><span>時間軸 <b class="sub2" id="tcnt"></b></span><select id="mgs" title="合併後的最長邊（越小越快、檔案越小）" style="min-height:0;padding:3px 6px"><option value="480">合併 480px</option><option value="720" selected>合併 720px</option><option value="1080">合併 1080px</option><option value="0">合併 原尺寸</option></select><button type="button" id="mg" class="pri">🔗 合併成一個</button><button type="button" id="exa">⤓ 逐一導出</button></div><div id="tk"></div></section></main><nav id="bnav" class="tabs"></nav>
 
 <script src="editor-core.js"></script>
 <script src="editor-tools.js"></script>

@@ -704,9 +704,22 @@ function restoreState(json) {
   if (matte) refresh(true);
   else draw();
 }
+/* 上一步／下一步：依目前分頁決定要操作哪一份紀錄（裁切／去背／色彩＝HS，影格＝GE，動畫＝關鍵影格 KF） */
 function histUI() {
-  $('#undo').disabled = !HS.u.length;
-  $('#redo').disabled = !HS.r.length;
+  const b = document.body.classList;
+  let u, r;
+  if (b.contains('mgf')) {
+    u = GE.u.length;
+    r = GE.r.length;
+  } else if (b.contains('mfx')) {
+    u = KF.on ? KF.u.length : 0;
+    r = KF.on ? KF.r.length : 0;
+  } else {
+    u = HS.u.length;
+    r = HS.r.length;
+  }
+  $('#undo').disabled = !u;
+  $('#redo').disabled = !r;
 }
 function strokeStart(ix) {
   if (!S.line) detectLine();
@@ -751,6 +764,11 @@ function undo() {
   commit();
   const h = HS.u.pop();
   if (!h) return;
+  if (h.flip) {
+    if (!flipDo(h.flip, 1)) return HS.u.push(h);
+    HS.r.push(h);
+    return histUI();
+  }
   HS.r.push(h);
   h.rc ? apply(h, 'a') : restoreState(h.a);
   histUI();
@@ -760,12 +778,188 @@ function redo() {
   commit();
   const h = HS.r.pop();
   if (!h) return;
+  if (h.flip) {
+    if (!flipDo(h.flip, 1)) return HS.r.push(h);
+    HS.u.push(h);
+    return histUI();
+  }
   HS.u.push(h);
   h.rc ? apply(h, 'b') : restoreState(h.b);
   histUI();
 }
-$('#undo').onclick = undo;
-$('#redo').onclick = redo;
+/* 工具列的「上一步／下一步」：影格分頁＝影格編輯紀錄，動畫分頁＝關鍵影格紀錄，其餘＝裁切／去背／色彩紀錄 */
+const uiUndo = () => {
+    const b = document.body.classList;
+    if (b.contains('mgf')) gUndo();
+    else if (b.contains('mfx')) KF.on && kfUndo();
+    else undo();
+    histUI();
+  },
+  uiRedo = () => {
+    const b = document.body.classList;
+    if (b.contains('mgf')) gRedo();
+    else if (b.contains('mfx')) KF.on && kfRedo();
+    else redo();
+    histUI();
+  };
+$('#undo').onclick = uiUndo;
+$('#redo').onclick = uiRedo;
+/* ---- 翻轉：左右／上下。直接翻轉全部影格的像素，並同步翻轉筆刷痕跡、裁切框、封口線等座標；翻轉本身可撤銷（再翻一次就回原狀） ---- */
+function flipPix(d, fx, fy) {
+  const w = d.width,
+    h = d.height,
+    out = new ImageData(w, h),
+    s = new Uint32Array(d.data.buffer, d.data.byteOffset, w * h),
+    o = new Uint32Array(out.data.buffer, out.data.byteOffset, w * h);
+  for (let y = 0; y < h; y++) {
+    const sy = fy ? h - 1 - y : y;
+    for (let x = 0; x < w; x++) o[y * w + x] = s[sy * w + (fx ? w - 1 - x : x)];
+  }
+  return out;
+}
+function flipIdx(a, w, h, fx, fy) {
+  const o = new a.constructor(a.length);
+  for (let y = 0; y < h; y++) {
+    const sy = fy ? h - 1 - y : y;
+    for (let x = 0; x < w; x++) o[y * w + x] = a[sy * w + (fx ? w - 1 - x : x)];
+  }
+  return o;
+}
+function flipDo(ax, silent) {
+  if (!S.fr.length || EX.run || GE.busy || PB || S.st || S.drag) return false;
+  if (!silent) commit();
+  const fx = ax === 'x',
+    fy = ax === 'y',
+    w = S.w,
+    h = S.h,
+    mp = new Map(),
+    X = (v) => (fx ? w - v : v),
+    Y = (v) => (fy ? h - v : v);
+  /* 去背遮罩只是「每個像素的透明度」，翻轉是純幾何運算，直接翻轉重用即可，不必重算。
+     只有在「有尚未套用的參數變更」時才退回舊做法（丟掉重算）。 */
+  const keep = !S.pend && S.sgFull != null && S.sgFull === sigs().full,
+    lastC = S.last && S.last.c;
+  bgStop();
+  clearTimeout(tmr);
+  S.fr.forEach((f) => {
+    let n = mp.get(f.d);
+    if (!n) mp.set(f.d, (n = flipPix(f.d, fx, fy)));
+    f.d = n;
+  });
+  S.ov = (S.ov || []).map((o) => o && flipIdx(o, w, h, fx, fy));
+  S.col = (S.col || []).map(
+    (m) =>
+      m &&
+      new Map(
+        [...m].map(([p, c]) => {
+          const x = p % w,
+            y = (p - x) / w;
+          return [(fy ? h - 1 - y : y) * w + (fx ? w - 1 - x : x), c];
+        })
+      )
+  );
+  S.seeds = (S.seeds || []).map(([x, y]) => [fx ? w - 1 - x : x, fy ? h - 1 - y : y]);
+  if (S.walls) S.walls = flipIdx(S.walls, w, h, fx, fy);
+  S.wl = (S.wl || []).map(([a, b]) => [
+    { x: X(a.x), y: Y(a.y) },
+    { x: X(b.x), y: Y(b.y) },
+  ]);
+  S.wv = (S.wv || 0) + 1;
+  const c = S.crop;
+  S.crop = { x: fx ? w - (c.x + c.w) : c.x, y: fy ? h - (c.y + c.h) : c.y, w: c.w, h: c.h };
+  S.cropPolys = (S.cropPolys || []).map((o) =>
+    o.points ? { add: o.add, points: o.points.map((q) => [X(q[0]), Y(q[1])]) } : o
+  );
+  if (S.freeRef) {
+    const r = S.freeRef;
+    S.freeRef = { x: fx ? w - (r.x + r.w) : r.x, y: fy ? h - (r.y + r.h) : r.y, w: r.w, h: r.h };
+  }
+  /* 去背遮罩（A 含 .rgb／.band、OB、PR、FB）直接翻轉重用；只是顯示用的衍生快取丟掉，會由遮罩即時重建 */
+  if (keep) {
+    const m3 = new Map(),
+      f3 = (a) => {
+        const o = new Uint8Array(a.length);
+        for (let y = 0; y < h; y++) {
+          const sy = fy ? h - 1 - y : y;
+          for (let x = 0; x < w; x++) {
+            const s = (sy * w + (fx ? w - 1 - x : x)) * 3,
+              t = (y * w + x) * 3;
+            o[t] = a[s];
+            o[t + 1] = a[s + 1];
+            o[t + 2] = a[s + 2];
+          }
+        }
+        return o;
+      },
+      fM = (a) => {
+        if (!a) return a;
+        let o = m3.get(a);
+        if (!o) {
+          o = flipIdx(a, w, h, fx, fy);
+          if (a.rgb) o.rgb = f3(a.rgb);
+          if (a.band) o.band = flipIdx(a.band, w, h, fx, fy);
+          m3.set(a, o);
+        }
+        return o;
+      };
+    S.A = (S.A || []).map(fM);
+    S.OB = (S.OB || []).map(fM);
+    S.PR = (S.PR || []).map(fM);
+    S.FB = (S.FB || []).map(fM);
+  } else {
+    S.A = [];
+    S.OB = [];
+    S.PR = [];
+    S.FB = [];
+  }
+  S.A2 = [];
+  S.SMc = [];
+  S.P0 = [];
+  S.F = [];
+  S.cache = [];
+  /* 「上一張算好的畫面」也跟著翻轉：就算還在重算，畫面停著的也是去背後的樣子，不會閃回原圖 */
+  if (lastC) {
+    const c = document.createElement('canvas'),
+      g = c.getContext('2d');
+    c.width = lastC.width;
+    c.height = lastC.height;
+    g.translate(fx ? c.width : 0, fy ? c.height : 0);
+    g.scale(fx ? -1 : 1, fy ? -1 : 1);
+    g.drawImage(lastC, 0, 0);
+    S.last = { c };
+  } else S.last = null;
+  S.raw = null;
+  LRU.clear();
+  S.sgFull = S.sgOB = S.sgFB = S.sgPR = null;
+  if (keep) {
+    /* 翻轉後的遮罩對應翻轉後的座標（種子點、封口線已翻），簽章重算後直接登記，swapMatte 才不會把它清掉 */
+    const g2 = sigs();
+    S.sgFull = g2.full;
+    S.sgOB = g2.ob;
+    S.sgFB = g2.fb;
+    S.sgPR = g2.pr;
+  }
+  EX.s1 = null;
+  EX.enc.clear();
+  GE.u = [];
+  GE.r = [];
+  GE.sig = '';
+  GE.ok = [];
+  syncCrop();
+  refresh(true);
+  HS.last = stateStr();
+  if (!silent) {
+    HS.u.push({ flip: ax });
+    if (HS.u.length > 80) HS.u.shift();
+    HS.r = [];
+    msg(fx ? '已左右翻轉（全部影格）。' : '已上下翻轉（全部影格）。');
+  }
+  histUI();
+  if (typeof syncThumb === 'function') syncThumb();
+  return true;
+}
+$('#flipx').onclick = () => flipDo('x');
+$('#flipy').onclick = () => flipDo('y');
 addEventListener('keydown', (e) => {
   if (!(e.ctrlKey || e.metaKey) || e.target.matches('input[type=number],input[type=text]')) return;
   const k = e.key.toLowerCase();
@@ -1363,3 +1557,85 @@ function fmtUI() {
 }
 $('#fmt').onchange = fmtUI;
 /* ---- encoders ---- */
+
+/* ---- 版面：時間軸分隔條 ----
+   拖曳調整時間軸高度（有上下限，永遠不會蓋到畫面）；點一下收合／展開；連點兩下恢復預設；
+   也可用鍵盤 ↑／↓ 微調、Enter 收合。高度記在瀏覽器，電腦與手機各自記一份。 */
+(function () {
+  const sp = document.getElementById('tlsplit'),
+    tl = document.getElementById('tl'),
+    main = document.querySelector('main');
+  if (!sp || !tl || !main) return;
+  const root = document.documentElement,
+    mq = matchMedia('(max-width: 820px)'),
+    key = () => (mq.matches ? 'editor.tlh.m' : 'editor.tlh.d'),
+    keyMin = () => (mq.matches ? 'editor.tlmin.m' : 'editor.tlmin.d'),
+    store = {
+      get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+      set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} },
+    },
+    MIN = 44,
+    /* 畫面區（含工具列、影格列、關鍵影格列）至少要留這麼高 */
+    reserve = () => (mq.matches ? 390 : 420),
+    maxH = () => Math.max(MIN, main.clientHeight - sp.offsetHeight - reserve()),
+    clampH = (h) => Math.round(Math.max(MIN, Math.min(h, maxH())));
+  function apply() {
+    const h = parseFloat(store.get(key()));
+    if (Number.isFinite(h)) root.style.setProperty('--tlh', clampH(h) + 'px');
+    else root.style.removeProperty('--tlh');
+    document.body.classList.toggle('tl-min', store.get(keyMin()) === '1');
+  }
+  function setH(h) {
+    const v = clampH(h);
+    root.style.setProperty('--tlh', v + 'px');
+    store.set(key(), String(v));
+  }
+  function setMin(on) {
+    document.body.classList.toggle('tl-min', on);
+    store.set(keyMin(), on ? '1' : null);
+  }
+  let g = null;
+  sp.addEventListener('pointerdown', (e) => {
+    if (e.button) return;
+    sp.setPointerCapture(e.pointerId);
+    sp.classList.add('drag');
+    g = { y: e.clientY, moved: 0, h: tl.getBoundingClientRect().height, min: document.body.classList.contains('tl-min') };
+  });
+  sp.addEventListener('pointermove', (e) => {
+    if (!g) return;
+    const dy = g.y - e.clientY;
+    g.moved = Math.max(g.moved, Math.abs(dy));
+    if (g.moved < 4) return;
+    const raw = g.h + dy;
+    if (raw < MIN + 24) setMin(true);
+    else {
+      setMin(false);
+      setH(raw);
+    }
+  });
+  const end = () => {
+    if (!g) return;
+    if (g.moved < 4) setMin(!g.min);
+    g = null;
+    sp.classList.remove('drag');
+  };
+  sp.addEventListener('pointerup', end);
+  sp.addEventListener('pointercancel', end);
+  sp.addEventListener('dblclick', () => {
+    store.set(key(), null);
+    setMin(false);
+    root.style.removeProperty('--tlh');
+  });
+  sp.addEventListener('keydown', (e) => {
+    const cur = tl.getBoundingClientRect().height;
+    if (e.key === 'ArrowUp') { setMin(false); setH(cur + 24); e.preventDefault(); }
+    else if (e.key === 'ArrowDown') { setH(cur - 24); e.preventDefault(); }
+    else if (e.key === 'Enter' || e.key === ' ') { setMin(!document.body.classList.contains('tl-min')); e.preventDefault(); }
+  });
+  mq.addEventListener('change', apply);
+  addEventListener('resize', () => {
+    const h = parseFloat(store.get(key()));
+    if (Number.isFinite(h)) root.style.setProperty('--tlh', clampH(h) + 'px');
+  });
+  apply();
+})();

@@ -205,11 +205,10 @@ function gfUI() {
   const c = fxCfg();
   $('#gwarn').textContent =
     c.on && fxActive(c)
-      ? '⚠ 「動畫加工」目前是開啟的，輸出時會套用在這些影格上。要逐格編輯加工後的結果，請按下面的「烘焙」。'
+      ? '⚠ 「動畫加工」目前是開啟的，輸出時會套用在這些影格上。要逐格編輯加工後的結果，請按「烘焙」。'
       : '';
-  $('#gun').disabled = !GE.u.length;
-  $('#gre').disabled = !GE.r.length;
-  $('#gbund').classList.toggle('hide', !GE.bk);
+  histUI();
+  $$('.gbund').forEach((b) => b.classList.toggle('hide', !GE.bk));
   $('#gmulti').textContent = (GE.multi ? '☑' : '☐') + ' 多選模式';
   const f = S.fr[gS()[0]];
   if (f) {
@@ -784,8 +783,8 @@ async function gfBake() {
   if (!S.fr.length || EX.run || GE.busy) return;
   EX.run = 1;
   GE.busy = 1;
-  const btn = $('#gbake');
-  btn.disabled = true;
+  const btns = $$('.gbake');
+  btns.forEach((b) => (b.disabled = true));
   xpShow(true);
   xpSet(0, '烘焙中…');
   try {
@@ -828,14 +827,15 @@ async function gfBake() {
   } finally {
     EX.run = 0;
     GE.busy = 0;
-    btn.disabled = false;
+    btns.forEach((b) => (b.disabled = false));
     setTimeout(() => {
       if (!EX.run) xpShow(false);
     }, 1500);
   }
 }
-$('#gbake').onclick = gfBake;
-$('#gbund').onclick = () => {
+$$('.gbake').forEach((b) => (b.onclick = gfBake));
+$$('.gbund').forEach((b) => (b.onclick = gbundo));
+function gbundo() {
   const b = GE.bk;
   if (!b) return;
   GE.bk = null;
@@ -892,8 +892,6 @@ $('#gbund').onclick = () => {
   gfAfter(b.snap.sel, b.snap.cur);
   msg('已還原到烘焙前。');
 };
-$('#gun').onclick = gUndo;
-$('#gre').onclick = gRedo;
 /* ---- 進入／離開分頁 ---- */
 function gfEnter() {
   strip.classList.remove('hide');
@@ -1092,9 +1090,21 @@ async function waitReady() {
     await sleep(100);
   }
 }
+/* 把目前素材的縮圖／合成預覽同步成最新影格（翻轉、刪格、換序之後） */
+function syncThumb() {
+  const c = gc(curId);
+  if (!c || !S.fr.length || c.bk) return;
+  const d = S.fr[0].d;
+  if (c.thd === d) return;
+  c.thd = d;
+  c.th = thumb(d);
+  $$('#pg .pt[data-id="' + c.id + '"] img, #tl .tbar[data-id="' + c.id + '"] img').forEach((i) => (i.src = c.th));
+  pvDraw();
+}
 function saveCur() {
   const c = gc(curId);
   if (!c || !S.fr.length) return;
+  syncThumb();
   c.snap = {
     kf: kfSave(),
     snap: gfSnap(),
@@ -1178,7 +1188,9 @@ function openClip(id, force) {
       c.name
     );
   kfLoad(c.snap ? c.snap.kf : KF0);
+  c.thd = S.fr.length ? S.fr[0].d : 0;
   renderAll();
+  pvDraw();
   // 切換素材後，控制項是程式直接還原的，不會觸發 checkbox 的 input/change 事件。
   // 因此在素材狀態還原完成後，主動同步功能圖示，並立即啟動該素材已啟用的去背。
   window.syncFeatureTabIcons?.();
