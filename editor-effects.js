@@ -1267,7 +1267,7 @@ function kfVals2() {
     (KF.items.length ? (i >= 0 ? '◆ 關鍵影格' : '◇ 補間中') : '還沒有關鍵影格');
   $('#kfst').textContent = KF.items.length
     ? '在時間軸選時間，拖動上方畫面的圖片就會自動打關鍵影格。◆ 黃色＝目前選取。'
-    : '還沒有關鍵影格：選一個「快速範本」，或在上方畫面拖動圖片就會自動建立。';
+    : '還沒有關鍵影格：選一個「範本」，或在上方畫面拖動圖片就會自動建立。';
   $('#kfpl').textContent = KF.play ? '⏸' : '▶';
   $('#kfun').disabled = !KF.u.length;
   $('#kfrd').disabled = !KF.r.length;

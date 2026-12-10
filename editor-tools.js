@@ -156,7 +156,8 @@ function invUI() {
 }
 /* 形狀選單只決定裁切框的形狀；工具列、移動／縮放、框內圖片、比例、x/y/寬/高全部共用，不再另外多一顆按鈕 */
 function freeCropUI() {
-  const on = $('#cs').value === 'free';
+  const on = isFreeKind($('#cs').value);
+  S.prevCs = $('#cs').value;
   $('#lassoModes').classList.toggle('hide', !on);
   if (!on) S.lasso = null;
   invUI();
@@ -167,7 +168,7 @@ $('#lassoAdd').onclick = () => { S.lassoMode = 'add'; lassoModeUI(); later(); };
 $('#lassoDel').onclick = () => { S.lassoMode = 'del'; lassoModeUI(); later(); };
 $('#cropInvert').onclick = () => {
   if (!S.fr.length) return;
-  if ($('#cs').value === 'free') {
+  if (isFreeKind($('#cs').value)) {
     bakeFree();
     if (!hasRealPoly()) {
       /* 還沒圈過任何形狀：先把目前的框變成實際選區，再反選 */
@@ -868,7 +869,7 @@ function flipDo(ax, silent) {
   const c = S.crop;
   S.crop = { x: fx ? w - (c.x + c.w) : c.x, y: fy ? h - (c.y + c.h) : c.y, w: c.w, h: c.h };
   S.cropPolys = (S.cropPolys || []).map((o) =>
-    o.points ? { add: o.add, points: o.points.map((q) => [X(q[0]), Y(q[1])]) } : o
+    o.points ? { add: o.add, points: o.points.map((q) => [X(q[0]), Y(q[1])]) } : o.wand ? flipWandOp(o, w, h, fx, fy) : o
   );
   if (S.freeRef) {
     const r = S.freeRef;
@@ -1010,6 +1011,47 @@ function finishLasso(commitIt) {
   S.lasso = null;
   draw();
 }
+/* 魔棒：點到的那一塊（與它相連的最大範圍）加入或扣掉選區；結果快照點擊當下的去背畫面 */
+function applyCropWand(p) {
+  if (!S.fr.length) return;
+  if (!ready(S.cur)) return msg('去背還在計算，等一下再點', 1);
+  const m = buildWandMask(proc(S.cur), p.x, p.y, Math.ceil(8 / sc()));
+  if (!m) return msg('這裡是透明的，請點在有圖的區塊上', 1);
+  const mode = S.lassoMode || 'add',
+    had = hasRealPoly(),
+    c = S.crop;
+  bakeFree();
+  const ops = S.cropPolys;
+  /* 還沒選過任何東西時，框本身就是選區：要刪除或已反選就先把它實體化，否則第一下直接取代它 */
+  if (!had && (mode === 'del' || ops.some((o) => o.invert)))
+    ops.unshift({ add: true, points: [[c.x, c.y], [c.x + c.w, c.y], [c.x + c.w, c.y + c.h], [c.x, c.y + c.h]] });
+  ops.push({ add: mode === 'add', wand: addWandMask(m), T: [1, 1, 0, 0] });
+  const bb = freeBBox(ops);
+  if (bb) {
+    S.crop = bb;
+    S.freeRef = { ...bb };
+  }
+  syncCrop();
+  later();
+  draw();
+}
+/* 從圓形／愛心／矩形切到自由或魔棒時，把目前的形狀變成可編輯的選區，才能再挖空或補一塊 */
+function shapeToFreeOnSwitch() {
+  const to = $('#cs').value,
+    from = S.prevCs || 'rect';
+  if (!S.fr.length || !isFreeKind(to) || isFreeKind(from)) return;
+  if (from === 'rect' && isFull() && !S.cropInv) return;
+  S.cropPolys = [{ add: true, points: shapePoints(S.crop, from) }];
+  if (S.cropInv) S.cropPolys.push({ invert: true });
+  S.cropInv = false;
+  S.freeRef = { ...S.crop };
+}
+function flipWandOp(o, w, h, fx, fy) {
+  const m = WANDM.get(o.wand);
+  if (!m) return o;
+  const T = o.T || [1, 1, 0, 0];
+  return { add: o.add, wand: addWandMask(flipWandMask(m, fx, fy)), T: [T[0], T[1], fx ? w - w * T[0] - T[2] : T[2], fy ? h - h * T[1] - T[3] : T[3]] };
+}
 const mid = () => {
   const a = [...S.pp.values()],
     r = cv.getBoundingClientRect();
@@ -1071,7 +1113,9 @@ cv.onpointerdown = (e) => {
       inY = p.y > c.y - tl && p.y < B + tl;
     const hx = inY && (nl || nr) ? (Math.abs(p.x - c.x) < Math.abs(p.x - R) ? -1 : 1) : 0,
       hy = inX && (nt || nb) ? (Math.abs(p.y - c.y) < Math.abs(p.y - B) ? -1 : 1) : 0;
-    if (hx && hy) S.drag = { t: 'rs', a: [hx < 0 ? R : c.x, hy < 0 ? B : c.y] };
+    /* 魔棒：不用框的把手（免得點到物件邊緣被當成縮放）；點一下（沒拖動）才算選取 */
+    if ($('#cs').value === 'wand') S.drag = { t: 'wandc', x: e.clientX, y: e.clientY, p };
+    else if (hx && hy) S.drag = { t: 'rs', a: [hx < 0 ? R : c.x, hy < 0 ? B : c.y] };
     else if (hx || hy) S.drag = { t: 'ed', hx, hy, o: { ...c } };
     else if ($('#cs').value === 'free') {
       /* 自由形狀：邊角把手＝縮放；新增模式下抓住選區＝移動；其餘地方拖曳＝圈選 */
@@ -1232,6 +1276,7 @@ cv.onpointermove = (e) => {
 function pointerFinish(e, canceled) {
   if (e.type === 'pointerleave' && cv.hasPointerCapture && cv.hasPointerCapture(e.pointerId)) return;
   if (S.drag && S.drag.t === 'lasso') finishLasso(!canceled);
+  if (S.drag && S.drag.t === 'wandc' && !canceled && Math.hypot(e.clientX - S.drag.x, e.clientY - S.drag.y) < 6) applyCropWand(S.drag.p);
   if (S.drag && (S.drag.t === 'paint' || S.drag.t === 'wand')) strokeEnd();
   if (S.drag && S.drag.t === 'wall' && !canceled) refresh(1);
   S.pp.delete(e.pointerId);
@@ -1520,7 +1565,10 @@ $('#cfull').onclick = () => {
         const c = S.crop;
         c.h = rd(c.w / rat());
       }
-      if (i === 'cs') freeCropUI();
+      if (i === 'cs') {
+        shapeToFreeOnSwitch();
+        freeCropUI();
+      }
       syncCrop();
       draw();
       later();

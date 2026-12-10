@@ -325,32 +325,6 @@ $('#gdup').onclick = () => {
     s.map((_, k) => last + 1 + k)
   );
 };
-$('#gfmvl').onclick = () => {
-  const s = new Set(gS()),
-    o = gAll();
-  for (let i = 1; i < o.length; i++)
-    if (s.has(o[i]) && !s.has(o[i - 1])) {
-      [o[i - 1], o[i]] = [o[i], o[i - 1]];
-    }
-  if (o.every((v, i) => v === i)) return;
-  gfRemap(
-    o,
-    o.map((v, i) => (s.has(v) ? i : -1)).filter((i) => i >= 0)
-  );
-};
-$('#gfmvr').onclick = () => {
-  const s = new Set(gS()),
-    o = gAll();
-  for (let i = o.length - 2; i >= 0; i--)
-    if (s.has(o[i]) && !s.has(o[i + 1])) {
-      [o[i + 1], o[i]] = [o[i], o[i + 1]];
-    }
-  if (o.every((v, i) => v === i)) return;
-  gfRemap(
-    o,
-    o.map((v, i) => (s.has(v) ? i : -1)).filter((i) => i >= 0)
-  );
-};
 $('#grev').onclick = () => {
   const s = gS();
   if (s.length < 2) return msg('先選 2 格以上；要整段倒過來請按「全部倒序」。', 1);
@@ -2266,12 +2240,8 @@ if (mob() && !clips.length) {
     pre = Date.now().toString(36) + '-';
   const req = (r) =>
     new Promise((ok, no) => {
-      r.onsuccess = () => {
-        r.result.onversionchange = () => r.result.close();
-        ok(r.result);
-      };
+      r.onsuccess = () => ok(r.result);
       r.onerror = () => no(r.error);
-      r.onblocked = () => console.warn('自動暫存資料庫正被另一個分頁占用；請關閉其他編輯器分頁後重試。');
     });
   const open = () =>
     new Promise((ok, no) => {
@@ -2281,8 +2251,12 @@ if (mob() && !clips.length) {
         if (!r.result.objectStoreNames.contains('meta')) r.result.createObjectStore('meta');
         if (!r.result.objectStoreNames.contains('pix')) r.result.createObjectStore('pix');
       };
-      r.onsuccess = () => ok(r.result);
+      r.onsuccess = () => {
+        r.result.onversionchange = () => r.result.close();
+        ok(r.result);
+      };
       r.onerror = () => no(r.error);
+      r.onblocked = () => console.warn('自動暫存資料庫正被另一個分頁占用；請關閉其他編輯器分頁後重試。');
     });
   async function flush() {
     if (!ready || !dirty || busy || EX.run || GE.busy || PB || S.st || S.drag || S.loading || S.pend) return;

@@ -185,6 +185,20 @@ label.r b {
   width: 100%;
   min-width: 0;
 }
+/* 關鍵影格：補間選單依文字寬度撐開，長度欄使用剩下的空間 */
+.g2.kfrow {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.g2 #kfez {
+  flex: none;
+  width: auto;
+  padding-left: 4px;
+  padding-right: 2px;
+}
+#kfdur {
+  padding-left: 6px;
+  padding-right: 2px;
+}
 #kfpr {
   flex: 1 1 auto;
   min-width: 0;
@@ -2082,6 +2096,215 @@ body.pro #pool > #pg {
     display: none;
   }
 }
+#cropFitBar,
+#cropFlipBar {
+  flex-wrap: nowrap !important;
+}
+#cropFitBar button,
+#cropFlipBar button,
+#cfull {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+#cfull {
+  font-weight: 600;
+  color: #e5484d;
+  border: 1.5px solid #e5484d;
+  background: color-mix(in srgb, #e5484d 12%, var(--bg));
+}
+/* 動圖編輯：按鈕分組、平均分配寬度 */
+.sublab {
+  margin: 10px 0 4px;
+  font-size: 12px;
+  color: var(--m);
+  letter-spacing: 0.04em;
+}
+.brow {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin-top: 6px;
+}
+.sublab + .brow {
+  margin-top: 0;
+}
+.brow button {
+  min-height: 36px;
+  padding: 6px 4px;
+  font-size: 13px;
+  line-height: 1.25;
+  white-space: normal;
+  word-break: keep-all;
+}
+.brow button.dng {
+  color: #e5484d;
+  border-color: color-mix(in srgb, #e5484d 55%, var(--l));
+}
+/* 動圖編輯：文字、輸入框、勾選框垂直置中、高度一致 */
+#gfp .g2 {
+  align-items: center;
+}
+#gfp .g2 label {
+  min-height: 36px;
+  align-items: center;
+}
+#gfp .g2 label > input[type="number"],
+#gfp .g2 label > select {
+  height: 36px;
+  box-sizing: border-box;
+}
+#gfp .g2 label > input[type="checkbox"] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+/* 整體整理：勾選框做成卡片、按鈕列平均分配、顏色列對齊 */
+label.ck:has(> input[type="checkbox"]),
+.g2 > label:has(> input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 6px 10px;
+  box-sizing: border-box;
+  border: 1px solid var(--l);
+  border-radius: 8px;
+  background: var(--bg);
+  cursor: pointer;
+}
+label.ck:has(> input[type="checkbox"]:checked),
+.g2 > label:has(> input[type="checkbox"]:checked) {
+  border-color: var(--a);
+  background: color-mix(in srgb, var(--a) 10%, var(--bg));
+}
+label.ck > input[type="checkbox"],
+.g2 > label > input[type="checkbox"] {
+  flex: none;
+  width: 18px !important;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--a);
+}
+:where(#cinsp .bar) > button {
+  flex: 1 1 auto;
+  min-height: 36px;
+}
+.chiprow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 8px;
+  border: 1px solid var(--l);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.chiprow #chips {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+.chiprow #kc {
+  flex: none;
+  width: 44px;
+  height: 30px;
+  padding: 0;
+}
+.brow .colorcell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 8px;
+  box-sizing: border-box;
+  border: 1px solid var(--l);
+  border-radius: 8px;
+  background: var(--bg);
+  font-size: 13px;
+}
+.brow .colorcell input {
+  flex: none;
+  width: 36px;
+  height: 26px;
+  padding: 0;
+}
+/* 標籤文字不要被輸入框擠成直排 */
+.g2 > label:has(> select),
+.g2 > label:has(> input[type="number"]) {
+  white-space: nowrap;
+}
+.g2 > label > select,
+.g2 > label > input[type="number"] {
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* 漸層對應：刪除（✕）按鈕縮小、淡化 */
+#gml .bar > button[data-x] {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  min-height: 0;
+  padding: 0;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--m);
+  background: transparent;
+  border-color: transparent;
+}
+#gml .bar > button[data-x]:hover {
+  color: #e5484d;
+  border-color: var(--l);
+}
+/* 手機：曲線編輯框縮小並置中，左右留白可以用來滑動面板（框內拖曳不會捲動頁面） */
+@media (max-width: 820px) {
+  #cvc,
+  #hcc {
+    display: block;
+    width: min(72%, 230px) !important;
+    max-width: none !important;
+    margin: 4px auto 8px;
+  }
+}
+/* 裁切面板：反選按鈕、x/y/寬/高對齊 */
+#cropInvert {
+  align-self: stretch;
+  width: 100%;
+  font-weight: 600;
+  color: var(--a);
+  border: 1.5px solid var(--a);
+  background: color-mix(in srgb, var(--a) 12%, var(--bg));
+}
+#cropInvert.on {
+  background: var(--a);
+  color: #fff;
+  outline: none;
+}
+#cropXLabel,
+#cropYLabel,
+#cropWLabel,
+#cropHLabel {
+  display: grid !important;
+  grid-template-columns: 1.6em minmax(0, 1fr);
+  align-items: center;
+  justify-items: center;
+  gap: 6px;
+}
+#cropXLabel input,
+#cropYLabel input,
+#cropWLabel input,
+#cropHLabel input {
+  justify-self: stretch;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
 </style></head><body class="mcut pro">
 <div id="toast" class="hide" role="status" aria-live="polite" title="點一下關閉"></div>
 <header><h1>圖片剪輯室</h1>
@@ -2090,20 +2313,21 @@ body.pro #pool > #pg {
 <div id="stage"><canvas id="cv"></canvas><div id="drop">把圖片拖到這裡，或按「＋ 匯入」（可一次多個）</div><div id="bbar"></div><div id="busy" class="hide"><i class="spin"></i><span id="bt">計算中…</span></div></div>
 <div id="fbar" class="hide"><button id="play">⏸</button><input type="range" id="fs" min="0" value="0"><span id="fl"></span></div><div id="strip" class="hide"></div><div id="kfbar" class="hide"><div class="bar"><button type="button" id="kfpl" title="播放／暫停">▶</button><button type="button" id="kfpv" title="上一個關鍵影格">◀◆</button><button type="button" id="kfnx" title="下一個關鍵影格">◆▶</button><button type="button" class="pri" id="kfad" title="在目前時間打關鍵影格">◆＋</button><button type="button" id="kfdl" title="刪除關鍵影格">🗑</button><button type="button" id="kfun" title="還原">↶</button><button type="button" id="kfrd" title="重做">↷</button><span id="kftx" class="hint"></span></div><div id="kftl"></div><div class="bar"><button type="button" id="kfzo">－</button><button type="button" id="kfzi">＋</button><button type="button" id="kfzc">置中</button><button type="button" id="kfvw">成品預覽</button><span class="hint">拖圖片＝打點｜拖空白＝移動視圖｜雙指縮放</span></div></div><div id="msg"></div></div>
 <div class="col" id="cinsp"><div class="shx"><i class="gp"></i><button class="shc" type="button" aria-label="收起">⌄</button></div><div class="panel" style="flex:1">
-<details open class="cutp"><summary><span>① 裁切範圍</span><button type="button" class="ib" aria-label="說明" title="說明">i</button></summary><div class="hbox hide"><dl><dt>✋ 移動/縮放</dt><dd>拖曳平移畫面；滑鼠滾輪或手機雙指縮放畫面。</dd><dt>🖼 框內圖片</dt><dd>裁切框固定不動，拖曳移動框內的圖片；滑鼠滾輪、雙指或滑桿調整圖片大小。輸出的框尺寸不變，沒蓋到的地方是透明。僅用於「裁掉外面」模式。</dd><dt>▣ 裁切</dt><dd>拖四角或四邊調整大小，拖方框內部移動，在框外拖曳畫新框。方框可以超出圖片，超出的部分輸出為透明。畫面空間不夠時，用滾輪或雙指把畫面縮小。靠近圖片邊緣或中心時會自動吸附。</dd><dt>模式：裁掉外面</dt><dd>把方框外面整個裁掉，輸出尺寸＝方框大小。</dd><dt>模式：外面透明</dt><dd>保留方框內的畫面，方框外變透明，整張尺寸不變。</dd><dt>模式：裡面挖空</dt><dd>相反：方框內變透明，方框外保留，尺寸不變。</dd><dt>形狀</dt><dd>矩形、橢圓、愛心或自由，選哪個裁切框就是哪個形狀，移動、縮放、比例、x／y／寬／高、框內圖片等功能全部通用。選「自由」時，在畫面上按住拖曳圈出任意形狀；預設是新增選區，也可切換成刪除選區，從目前範圍中扣除。抓住已圈好的選區可整個移動，拖四角或四邊可縮放，重疊區域會自動合併，支援撤銷／重做。</dd><dt>反選範圍</dt><dd>所有形狀都能用：把範圍反過來，變成保留（或處理）形狀以外的部分。反選後輸出尺寸＝整張圖，形狀內變透明。再按一次取消反選。</dd><dt>比例</dt><dd>拖曳時鎖定寬高比；「同原圖」＝和整張圖相同比例。</dd><dt>x、y、寬、高</dt><dd>用像素精確輸入方框的左上角位置與大小。</dd><dt>重設為整張</dt><dd>方框回到整張圖。</dd></dl></div>
+<details open class="cutp"><summary><span>① 裁切範圍</span><button type="button" class="ib" aria-label="說明" title="說明">i</button></summary><div class="hbox hide"><dl><dt>✋ 移動/縮放</dt><dd>拖曳平移畫面；滑鼠滾輪或手機雙指縮放畫面。</dd><dt>🖼 框內圖片</dt><dd>裁切框固定不動，拖曳移動框內的圖片；滑鼠滾輪、雙指或滑桿調整圖片大小。輸出的框尺寸不變，沒蓋到的地方是透明。僅用於「裁掉外面」模式。</dd><dt>▣ 裁切</dt><dd>拖四角或四邊調整大小，拖方框內部移動，在框外拖曳畫新框。方框可以超出圖片，超出的部分輸出為透明。畫面空間不夠時，用滾輪或雙指把畫面縮小。靠近圖片邊緣或中心時會自動吸附。</dd><dt>模式：裁掉外面</dt><dd>把方框外面整個裁掉，輸出尺寸＝方框大小。</dd><dt>模式：外面透明</dt><dd>保留方框內的畫面，方框外變透明，整張尺寸不變。</dd><dt>模式：裡面挖空</dt><dd>相反：方框內變透明，方框外保留，尺寸不變。</dd><dt>形狀</dt><dd>矩形、橢圓、愛心或自由，選哪個裁切框就是哪個形狀，移動、縮放、比例、x／y／寬／高、框內圖片等功能全部通用。選「魔棒」時，點去背後的區塊就會選取與它相連的最大範圍（可連點多塊，保存時範圍外的小雜點會被裁掉），「刪除選區」模式下點選則是扣掉那一塊；魔棒和自由共用同一份選區，圓形／愛心切換到自由或魔棒時會變成可編輯的選區，可以再挖空或補一塊。選「自由」時，在畫面上按住拖曳圈出任意形狀；預設是新增選區，也可切換成刪除選區，從目前範圍中扣除。抓住已圈好的選區可整個移動，拖四角或四邊可縮放，重疊區域會自動合併，支援撤銷／重做。</dd><dt>反選範圍</dt><dd>所有形狀都能用：把範圍反過來，變成保留（或處理）形狀以外的部分。反選後輸出尺寸＝整張圖，形狀內變透明。再按一次取消反選。</dd><dt>比例</dt><dd>拖曳時鎖定寬高比；「同原圖」＝和整張圖相同比例。</dd><dt>x、y、寬、高</dt><dd>用像素精確輸入方框的左上角位置與大小。</dd><dt>重設為整張</dt><dd>方框回到整張圖。</dd></dl></div>
 <div class="g2"><label>模式<select id="cm"><option value="in">裁掉外面</option><option value="keep">外面透明</option><option value="hole">裡面挖空</option></select></label>
-<label>形狀<select id="cs"><option value="rect">矩形</option><option value="ell">橢圓</option><option value="heart">愛心</option><option value="free">自由</option></select></label>
-<label id="cropRatioLabel">比例<select id="cr"><option value="0">自由</option><option>1:1</option><option>4:3</option><option>3:4</option><option>16:9</option><option>9:16</option><option value="img">同原圖</option></select></label><span id="cropRatioSpacer"></span>
-<div class="bar" id="cropInvBar" style="grid-column:1/-1;margin:2px 0 6px;align-items:center;flex-wrap:wrap"><button type="button" id="cropInvert" title="反選：保留／處理的範圍改成形狀以外的部分">反選範圍</button><span class="hint">把範圍反過來：形狀內外互換</span></div>
-<div class="bar hide" id="lassoModes" style="grid-column:1/-1;margin:2px 0 6px;align-items:center;flex-wrap:wrap"><span class="hint">自由形狀：</span><button type="button" id="lassoAdd" class="on">新增選區</button><button type="button" id="lassoDel">刪除選區</button><span class="hint">新增：抓住選區拖曳＝移動，在空白處拖曳＝圈選新範圍；刪除：拖曳圈出要扣掉的範圍</span></div>
+<label>形狀<select id="cs"><option value="rect">矩形</option><option value="ell">橢圓</option><option value="heart">愛心</option><option value="free">自由</option><option value="wand">魔棒</option></select></label>
+<label id="cropRatioLabel">比例<select id="cr"><option value="0">自由</option><option>1:1</option><option>4:3</option><option>3:4</option><option>16:9</option><option>9:16</option><option value="img">同原圖</option></select></label><button type="button" id="cropInvert" title="反選：保留／處理的範圍改成形狀以外的部分">⇄ 反選範圍</button>
+<div class="bar" id="cropFlipBar" style="grid-column:1/-1;margin:2px 0 6px;align-items:center;flex-wrap:wrap"><button type="button" id="flipx" title="左右（水平）翻轉全部影格">↔ 左右翻轉</button><button type="button" id="flipy" title="上下（垂直）翻轉全部影格">↕ 上下翻轉</button></div>
+<div class="bar hide" id="lassoModes" style="grid-column:1/-1;margin:2px 0 6px;align-items:center;flex-wrap:wrap"><span class="hint">自由／魔棒：</span><button type="button" id="lassoAdd" class="on">新增選區</button><button type="button" id="lassoDel">刪除選區</button><span class="hint">自由：新增時抓住選區拖曳＝移動，空白處拖曳＝圈選；刪除＝圈出要扣掉的範圍。魔棒：點一下去背後的區塊＝選取（新增）或扣掉（刪除）整塊相連範圍，可連點多塊。自由與魔棒共用同一份選區，可隨時切換互補</span></div>
 <label id="cropXLabel">x<input type="number" id="cx"></label><label id="cropYLabel">y<input type="number" id="cy"></label><label id="cropWLabel">寬<input type="number" id="cw" min="1"></label><label id="cropHLabel">高<input type="number" id="ch" min="1"></label></div>
-<label class="r" id="cropImageScaleLabel"><span>圖片大小</span><input type="range" id="ik" min="10" max="400" value="100" data-u="%"><b></b></label><div class="bar" style="margin-top:6px"><button type="button" id="fit">圖片完整放入</button><button type="button" id="fill">圖片填滿框</button><button type="button" id="mid">圖片置中</button><button type="button" id="cfull">重設為整張</button></div><div class="bar" style="margin-top:6px"><button type="button" id="flipx" title="左右（水平）翻轉全部影格">↔ 左右翻轉</button><button type="button" id="flipy" title="上下（垂直）翻轉全部影格">↕ 上下翻轉</button><span class="hint">圖片／動圖全部影格一起翻轉，可撤銷</span></div></details>
+<label class="r" id="cropImageScaleLabel"><span>圖片大小</span><input type="range" id="ik" min="10" max="400" value="100" data-u="%"><b></b></label><div class="bar" id="cropFitBar" style="margin-top:6px"><button type="button" id="fit">圖片完整放入</button><button type="button" id="fill">圖片填滿框</button><button type="button" id="mid">圖片置中</button></div><div class="bar" style="margin-top:6px"><button type="button" id="cfull">重設為整張</button></div></details>
 <details open class="cutp"><summary><span>② 去背</span><button type="button" class="ib" aria-label="說明" title="說明">i</button></summary><div class="hbox hide"><dl><dt>💧 吸色</dt><dd>點圖上的任一點，把該點顏色設為「背景色」，並立即重新去背。</dd><dt>🧽 擦掉／🖌 補回</dt><dd>用筆刷手動把某處擦成透明，或把被誤去掉的地方補回原圖。優先於自動去背的結果。</dd><dt>預覽底色</dt><dd>只影響畫面上看到的底色（棋盤＝透明、白、黑、灰、紅），不會寫進輸出檔，方便檢查邊緣有沒有殘色。</dd><dt>啟用去背</dt><dd>取消勾選就不做任何去背，保留原圖。</dd><dt>背景色／自動取樣四角</dt><dd>要被去掉的顏色。「自動取樣」從四個角落猜；也可用色盤或「💧 吸色」指定。</dd><dt>容許誤差</dt><dd>和背景色差多少以內都算背景。越大去得越多（也越容易傷到主體），JPG 有壓縮雜訊時要調高。</dd><dt>邊緣收縮</dt><dd>把去背範圍往主體內推進幾像素，用來切掉殘留的背景色白邊。</dd><dt>羽化</dt><dd>讓邊緣由透明漸變到不透明，數值越大越柔。</dd><dt>筆刷大小</dt><dd>擦掉／補回的筆刷直徑（螢幕像素）。</dd><dt>半透明去色</dt><dd>邊緣像素是「主體色混背景色」時，反推還原主體色並產生半透明，可消除光暈或白邊。陰影、玻璃類效果建議開著。</dd><dt>只去外圍相連背景</dt><dd>只去掉「從圖片邊緣連進來、夠大塊」的背景；人物衣服、頭髮、輪廓線裡面就算有同色（例如黑外套 vs 黑框）也一定保留。細線不會被當成背景的通道；兩種背景色交界的灰階雜色會一起去掉。不勾選則整張圖所有相近色都去掉。</dd><dt>硬邊（無半透明）</dt><dd>把半透明一律改為全透明或全不透明，適合像素圖或要輸出 GIF。</dd><dt>筆刷套用全部影格</dt><dd>動態圖用：勾選時，擦掉／補回會同一位置套用到每一格；取消則只改目前這一格。</dd><dt>✨ 智慧取樣</dt><dd>由外往內逐層找背景色（例如黑框→框內灰底），只收「去掉後確實有一大塊面積」的顏色。吸色時取周圍相近色的平均，GIF 抖色也準。</dd><dt>吸色時加入清單（多色去背）</dt><dd>勾選後，每吸一個顏色就加入背景色清單（上方色塊）；不勾選則每次取代。點色塊可移除。適合背景有兩種以上顏色，或有漸層、陰影的圖。</dd><dt>判斷方式：顏色距離</dt><dd>用顏色接近程度判斷背景，適用大多數圖片。</dd><dt>判斷方式：色相（綠幕／藍幕）</dt><dd>只看「顏色種類」，不管明暗，所以綠幕上深淺不一的綠都能去掉；開啟「半透明去色」還會順便去除主體邊緣的綠色反光。需要先吸到背景色。</dd><dt>色相寬度</dt><dd>（色相模式）和背景色相差幾度以內都算背景，越大去得越多。</dd><dt>最低飽和度</dt><dd>（色相模式）太灰、太淡的顏色不算背景，用來保護主體裡的白、灰、黑。</dd><dt>黑白灰容許誤差</dt><dd>（色相模式）背景色若吸到黑、白、灰這類沒有色相的顏色，會改用顏色距離比對，這個數值就是容許誤差，越大去得越多。</dd><dt>雜訊平滑（顆粒背景）</dt><dd>判斷「是不是背景」前先把圖輕微模糊，背景有顆粒雜訊（噴點）時，不會留下一點一點的殘渣。只影響判斷，不會把主體變模糊。通常 1～3。</dd><dt>漸層背景</dt><dd>判斷方式選「漸層背景」，用💧在背景上點一下，會沿著沒有線條、顏色平緩變化的區域擴張，碰到線條就停。平坦度越大擴張越遠，漏進主體時調小。適合背景是漸層、又和主體顏色很接近的圖。線條旁的暈圈也會一起去掉。</dd><dt>邊緣強化（去白邊）</dt><dd>沿著去掉的背景邊緣，把殘留的白邊／背景色邊還原成半透明（去污染）。0＝關閉，白邊明顯就調大，通常 2～4。線條內被保護的區域不受影響。</dd><dt>🛡 保護主體／主體補縫</dt><dd>自動找出中央主體，並把「線條圍起來的內部」也一起保護，所以人物是白色、背景也是白色時，線條內的白色不會被吸色去掉。線條有缺口、內部被去掉時把「主體補縫」調大；背景角落（例如髮絲縫隙）殘留白塊時調小。</dd><dt>清除雜點</dt><dd>去背後，把面積小於這個像素數的零星小碎塊清掉。0＝不清除。</dd><dt>判斷方式：線稿（白色角色）</dt><dd>把「線稿顏色」當成牆，牆外全部清掉（不分顏色，不用吸色），牆內保留。適合白色背景＋白色角色。</dd><dt>缺口封閉／線條判定</dt><dd>線稿模式用。缺口封閉：自動堵住線條上的小缺口。線條判定：顏色和線稿顏色多接近才算線。</dd><dt>✏️ 封口線／清除封口線</dt><dd>線稿模式用。在大缺口（例如身體被畫面切掉的下緣）畫一筆把它接起來，所有影格共用。</dd><dt>半透明去色與筆刷</dt><dd>勾選時，筆刷只擦「下筆那一點的顏色」，請從要擦的色塊上開始塗；換另一種顏色時放開再點一次。取消勾選則整塊擦成全透明。</dd><dt>🪄 整塊清除</dt><dd>搭配「擦掉」（預設開啟）：在筆刷圈住的範圍內找最多的顏色，把相連的同色色塊整塊清掉，不必點得很準；按住拖曳可連續清。筆刷大小就是點選範圍。取消勾選則改為一般塗抹擦除。</dd><dt>筆刷容差</dt><dd>多接近下筆顏色才會擦掉。沒擦乾淨就調高，吃到線就調低。</dd><dt>🔒 線稿顏色／自動偵測</dt><dd>筆刷擦除時要保留的線條顏色，線稿模式也用它當牆。</dd><dt>清除筆刷痕跡</dt><dd>清掉所有手動擦掉／補回，回到純自動去背結果。</dd></dl></div>
 <label class="ck"><input type="checkbox" id="cuton" checked>啟用去背</label>
 
 <h4>背景色</h4>
-<div class="bar"> <span id="chips"></span><input type="color" id="kc"><button id="auto">自動取樣四角</button></div>
-<label class="ck"><input type="checkbox" id="multi" checked>吸色時累加多色</label><div class="bar"><button id="smart">✨ 智慧取樣</button></div>
+<div class="chiprow"><span id="chips"></span><input type="color" id="kc" title="背景色"></div>
+<div class="brow"><button id="auto">自動取樣四角</button><button id="smart">✨ 智慧取樣</button></div>
+<label class="ck" style="margin-top:6px"><input type="checkbox" id="multi" checked>吸色時累加多色</label>
 <h4>判斷方式</h4>
 <label class="ck"><select id="cmode"><option value="rgb">顏色（一般）</option><option value="hue">色相（綠／藍幕）</option><option value="line">線稿（白色角色）</option><option value="flat">漸層背景</option></select></label>
 <div class="la hide"><label class="r"><span>缺口封閉</span><input type="range" id="lg" min="0" max="20" value="4"><b></b><small>白色漏進角色就調高</small></label>
@@ -2128,8 +2352,8 @@ body.pro #pool > #pg {
 <label class="r"><span>筆刷大小</span><input type="range" id="br" min="4" max="160" value="30"><b></b></label>
 <div class="g2"><label><input type="checkbox" id="wand" checked>🪄 整塊清除</label><label><input type="checkbox" id="allf" checked>套用全部影格</label></div>
 <label class="r"><span>筆刷容差</span><input type="range" id="btol" min="8" max="90" value="32" data-u=""><b></b><small>沒擦乾淨調高，吃到線調低</small></label>
-<div class="bar"><label>🔒 線稿顏色 <input type="color" id="lc" value="#000000"></label><button type="button" id="lca">自動偵測</button></div>
-<div class="bar" style="margin-top:6px"><button id="rbr">清除筆刷痕跡</button></div></details>
+<div class="brow"><label class="colorcell">🔒 線稿顏色<input type="color" id="lc" value="#000000"></label><button type="button" id="lca">自動偵測</button></div>
+<div class="brow"><button id="rbr" class="dng">清除筆刷痕跡</button></div></details>
 <details open class="cutp"><summary><span>③ 色彩調整</span><button type="button" class="ib" aria-label="說明" title="說明">i</button></summary><div class="hbox hide"><dl><dt>RGB 曲線</dt><dd>橫軸是原本的亮度（左黑右白），縱軸是調整後的亮度，對角線＝不變。往上拉變亮、往下壓變暗，S 形增加對比。「紅／綠／藍」分別調單一色頻，可做偏色；「全部」調整體明暗。點空白處新增控制點，拖曳移動，快速點兩下刪除。四種調色可同時啟用，依序套用：RGB 曲線 → 色相/飽和度 → 色相曲線 → 漸層對應。</dd><dt>色相/飽和度（HSL）</dt><dd>在繪圖軟體裡通常叫「色相／飽和度」。色相＝整張圖的顏色整體轉動（藍變紫、紅、黃、綠…）；飽和度＝鮮豔程度，-100 變灰階；明度＝整體明暗。</dd><dt>色相曲線</dt><dd>橫軸是原本的顏色，縱軸是變成的顏色。拉動某一段就只把那個顏色換成另一個顏色，其他顏色不動，例如把藍色那段拉到紅色，天空會變紅但皮膚不變。</dd><dt>漸層對應</dt><dd>在繪圖軟體裡叫「漸層對應（Gradient Map）」。依像素亮度，把暗部到亮部換成你設定的漸層顏色，可做雙色調、復古、火焰等風格。「強度」控制和原圖的混合比例。</dd><dt>啟用／重設</dt><dd>取消「啟用」只是暫時不套用，設定仍保留。所有色彩調整只改顏色，不改透明度。</dd></dl></div>
 <div class="bar" id="ctab"><button data-m="rgb" class="on">RGB 曲線</button><button data-m="hsl">色相/飽和度</button><button data-m="hue">色相曲線</button><button data-m="gm">漸層對應</button></div>
 
@@ -2170,7 +2394,7 @@ body.pro #pool > #pg {
 <details class="sub" open id="kfp"><summary><span>🎬 關鍵影格（補間）</span></summary>
 <label class="ck"><input type="checkbox" id="kfon">啟用關鍵影格</label>
 <p class="hint" id="kfst">用法：在時間軸選一個時間，到上方畫面拖動圖片（可以拖到畫面外），就會自動打上關鍵影格；換另一個時間再拖，中間自動補間。畫面外的部分在編輯視圖會淡淡顯示。</p>
-<div class="g2"><label>長度（秒）<input type="number" id="kfdur" min="0.2" step="0.1" value="2"></label><label>這段補間<select id="kfez"><option value="lin">線性（等速）</option><option value="ease">緩入緩出</option><option value="in">緩入（慢→快）</option><option value="out">緩出（快→慢）</option><option value="curve">平滑曲線</option><option value="hold">停格（直接跳）</option></select></label><label style="grid-column:1/-1">快速範本<select id="kfpr"><option value="">選一個範本…</option><option value="lr">從左邊畫面外 → 右邊畫面外</option><option value="rl">從右邊畫面外 → 左邊畫面外</option><option value="tb">從上方畫面外 → 下方畫面外</option><option value="bt">從下方畫面外 → 上方畫面外</option><option value="zin">由小放大＋淡入</option><option value="zout">縮小＋淡出</option></select></label></div>
+<div class="g2 kfrow"><label>長度（秒）<input type="number" id="kfdur" min="0.2" step="0.1" value="2"></label><label>補間<select id="kfez"><option value="lin">線性（等速）</option><option value="ease">緩入緩出</option><option value="in">緩入（慢→快）</option><option value="out">緩出（快→慢）</option><option value="curve">平滑曲線</option><option value="hold">停格（直接跳）</option></select></label><label style="grid-column:1/-1">範本<select id="kfpr"><option value="">選一個範本…</option><option value="lr">從左邊畫面外 → 右邊畫面外</option><option value="rl">從右邊畫面外 → 左邊畫面外</option><option value="tb">從上方畫面外 → 下方畫面外</option><option value="bt">從下方畫面外 → 上方畫面外</option><option value="zin">由小放大＋淡入</option><option value="zout">縮小＋淡出</option></select></label></div>
 <label class="r"><span>位置 X</span><input type="range" id="kfx" min="-300" max="300" value="0" data-u="%"><b></b></label><label class="r"><span>位置 Y</span><input type="range" id="kfy" min="-300" max="300" value="0" data-u="%"><b></b></label><label class="r"><span>縮放</span><input type="range" id="kfs" min="5" max="500" value="100" data-u="%"><b></b></label><label class="r"><span>旋轉</span><input type="range" id="kfr" min="-720" max="720" value="0" data-u="°"><b></b></label><label class="r"><span>不透明度</span><input type="range" id="kfo" min="0" max="100" value="100" data-u="%"><b></b></label>
 <p class="hint">數值是這個時間點的狀態；拉動就會在這個時間自動建立或修改關鍵影格。位置以畫面寬高的百分比計，±100% 剛好整張移出畫面。</p></details>
 <details class="sub" open><summary><span>速度與影格</span></summary>
@@ -2212,12 +2436,12 @@ body.pro #pool > #pg {
 <label class="r"><span>閃白強度</span><input type="range" id="fxfa" min="10" max="100" value="60" data-u="%"><b></b></label>
 </details>
 <h4>套用成影格</h4><p class="hint">動畫加工（含關鍵影格）調好後，可以直接在這裡按烘焙，變成真正的影格，不用切到影格分頁。</p>
-<div class="bar"><button type="button" class="gbake">🔥 烘焙成影格</button><button type="button" class="gbund hide">↶ 還原烘焙前</button></div>
+<div class="brow"><button type="button" class="gbake">🔥 烘焙成影格</button><button type="button" class="gbund hide">↶ 還原烘焙前</button></div>
 </details>
 <details open id="gfp"><summary><span>④ 動圖編輯</span><button type="button" class="ib" aria-label="說明" title="說明">i</button></summary><div class="hbox hide"><p class="hint">把多張圖片組成 GIF／APNG／WebP 動圖，或打開現有動圖逐格修改。去背／裁切／色彩調整仍然有效，輸出時照常套用。</p><dl>
 <dt>＋ 加入圖片／動圖</dt><dd>可一次選很多張（勾「依檔名排序」會照 1、2、10 的數字順序排）。也可以直接把檔案拖到畫面或下方縮圖列。第一次加入時，第一張圖決定畫布大小；之後尺寸不同的圖依「尺寸不同時」處理：完整放入（留透明邊）、填滿（裁掉多的）、拉伸。丟進來的 GIF／APNG／WebP 會展開成它的每一格。</dd>
 <dt>縮圖列</dt><dd>點一下選取並停在那一格；Shift＋點＝選一段；Ctrl／⌘＋點＝加選或取消。手機沒有這些鍵，請開「多選模式」。縮圖可以拖曳換位置（選了多格會一起搬）。鍵盤：← → 切換、Delete 刪除、Ctrl＋Z 還原。</dd>
-<dt>刪除／只留選取／複製／前移／後移</dt><dd>對選取的影格操作。每一步都能「還原」「重做」。去背結果跟著影格走，刪格或換順序不會讓去背重算或消失。</dd>
+<dt>刪除／只留選取／複製</dt><dd>對選取的影格操作。每一步都能「還原」「重做」。去背結果跟著影格走，刪格或換順序不會讓去背重算或消失。</dd>
 <dt>倒序／全部倒序／加上倒放</dt><dd>倒序（選取）只把選取的幾格在原位置倒過來；全部倒序是整段倒放；加上倒放會把倒著的版本接在後面，變成來回播放。</dd>
 <dt>降幀／抽格</dt><dd>「只留每 N 格的第 1 格」用來減少格數、縮小檔案；「每 N 格抽掉 1 格」是平均抽掉。勾「保持總時長」會把被刪掉那格的時間併進相鄰影格，播放速度不變。</dd>
 <dt>每格時長／fps</dt><dd>填 ms（毫秒）或 fps 其中一個，另一個會自動換算。「套用到選取格」只改選到的，「套用到全部」全部改成一樣。GIF 的時間單位是 10 ms 且最短 20 ms，想要更細的時間請輸出 APNG 或 WebP。</dd>
@@ -2232,27 +2456,30 @@ body.pro #pool > #pg {
 <label>新圖每格 ms<input type="number" id="gnms" min="1" step="10" value="100"></label>
 <label style="grid-column:1/-1"><input type="checkbox" id="gsort" checked>多選時依檔名排序（數字照大小）</label></div>
 <h4>影格</h4>
-<div class="bar"><button type="button" id="gmulti">☐ 多選模式</button><button type="button" id="gsa">全選</button><button type="button" id="gsi">反選</button></div>
-<div class="bar" style="margin-top:6px"><button type="button" id="gdel">🗑 刪除</button><button type="button" id="gkeepsel">只留選取</button><button type="button" id="gdup">複製</button><button type="button" id="gfmvl">◀ 前移</button><button type="button" id="gfmvr">後移 ▶</button></div>
-<div class="bar" style="margin-top:6px"><button type="button" id="grev">倒序（選取）</button><button type="button" id="grevall">全部倒序</button><button type="button" id="gpp">加上倒放（來回）</button></div>
+<div class="sublab">選取</div>
+<div class="brow"><button type="button" id="gmulti">☐ 多選模式</button><button type="button" id="gsa">全選</button><button type="button" id="gsi">反選</button></div>
+<div class="sublab">編輯</div>
+<div class="brow"><button type="button" id="gdel" class="dng">🗑 刪除</button><button type="button" id="gkeepsel">只留選取</button><button type="button" id="gdup">複製</button></div>
+<div class="sublab">倒放</div>
+<div class="brow"><button type="button" id="grev">倒序（選取）</button><button type="button" id="grevall">全部倒序</button><button type="button" id="gpp" title="加上倒放（來回）">加上倒放</button></div>
 <div class="g2" style="margin-top:6px"><label>每 N 格<input type="number" id="gdn" min="2" value="2"></label><label><input type="checkbox" id="gkeep" checked>保持總時長</label></div>
-<div class="bar" style="margin-top:6px"><button type="button" id="gdec">只留每 N 格的第 1 格</button><button type="button" id="gdrop">每 N 格抽掉 1 格</button></div>
+<div class="brow"><button type="button" id="gdec">只留每 N 格的第 1 格</button><button type="button" id="gdrop">每 N 格抽掉 1 格</button></div>
 <h4>速度／每格時長</h4>
 <div class="g2"><label>每格 ms<input type="number" id="gms" min="1" step="10" value="100"></label><label>fps<input type="number" id="gfps" min="0.1" step="1" value="10"></label></div>
-<div class="bar" style="margin-top:6px"><button type="button" id="gmsel">套用到選取格</button><button type="button" id="gmall">套用到全部</button></div>
+<div class="brow"><button type="button" id="gmsel">套用到選取格</button><button type="button" id="gmall">套用到全部</button></div>
 <label class="r"><span>整體速度</span><input type="range" id="gspd" min="10" max="500" value="100" data-u="%"><b></b></label><p class="hint">拉動就會即時改變所有影格的時間，不用按套用；100% 是拉之前的速度。</p>
 <h4>循環</h4>
 <div class="g2"><label style="grid-column:1/-1">播放次數<select id="gloop"><option value="0">無限循環</option><option value="1">只播放一次（不循環）</option><option value="n">指定次數…</option></select></label><label id="gloopr" class="hide" style="grid-column:1/-1">總次數<input type="number" id="gloopn" min="2" max="65535" value="3"></label></div>
 <h4>套用成影格</h4><p class="hint">要編輯「動畫加工」的結果，或把目前的去背／裁切／色彩調整真正畫進影格，按「烘焙」。</p>
-<div class="bar"><button type="button" class="gbake">🔥 烘焙成影格</button><button type="button" class="gbund hide">↶ 還原烘焙前</button></div>
+<div class="brow"><button type="button" class="gbake">🔥 烘焙成影格</button><button type="button" class="gbund hide">↶ 還原烘焙前</button></div>
 </details>
 <details open><summary><span>⑤ 輸出</span><button type="button" class="ib" aria-label="說明" title="說明">i</button></summary><div class="hbox hide"><p class="hint">去背 → 色彩調整 → 裁切 → （自動裁掉透明邊）→ 縮放 → 編碼輸出。動態圖的每一個影格都會依序走完整個流程，靜態圖則只有一格。</p><dl><dt>影格列（⏸／▶、滑桿）</dt><dd>動態圖才會出現。暫停後可拖滑桿逐格檢查；靜態格式只輸出目前停住的那一格。</dd><dt>PNG／JPG／WebP（靜態）</dt><dd>只輸出目前顯示的那一格。PNG 無損可透明；JPG 不支援透明，會填上「JPG 底色」；WebP 可透明、檔案較小。</dd><dt>GIF（可動）</dt><dd>輸出全部影格。透明只有「有或無」，最多 255 色，半透明會被切掉，建議開「硬邊」。</dd><dt>APNG（可動）</dt><dd>動態 PNG，無損且支援半透明，畫質最好但檔案較大。</dd><dt>WebP（可動）</dt><dd>動態 WebP，檔案小且支援半透明；需用 Chrome 或 Edge 輸出。</dd><dt>品質</dt><dd>JPG／WebP 的壓縮品質，越低檔案越小、越模糊。</dd><dt>寬、高／鎖定比例</dt><dd>最終輸出的像素尺寸；鎖定時改一邊會自動換算另一邊。</dd><dt>像素風縮放</dt><dd>縮放時不做平滑（最近鄰），像素圖放大縮小不會變糊。</dd><dt>自動裁掉透明邊</dt><dd>「透明邊」就是去背後，主體四周多出來的一圈全透明空白。勾選後輸出時會自動裁到剛好包住主體；動態圖會取所有影格的聯集，所以動畫不會抖動。勾選後，寬高欄位當成縮放比例使用，實際尺寸以輸出結果為準。</dd><dt>檔案上限</dt><dd>填數字並選單位（KB／MB）。超過上限時「只縮小尺寸」，畫質維持你設定的值、不另外壓低；會自動找出剛好不超過上限的最大尺寸。KB 填到 1000 以上會自動換成 MB，檔案大小也會自動用 KB／MB／GB 顯示；留空＝不限。</dd><dt>播放次數（GIF／APNG／WebP）</dt><dd>無限循環、只播放一次（不循環）、或指定總次數；在「🎞 動圖編輯」分頁也能設定，兩邊同步。</dd><dt>輸出速度</dt><dd>輸出動圖時會用多個執行緒同時處理特效與編碼，畫質和檔案內容不變；不透明的 GIF 還會只存影格之間有變動的區域（顯示結果完全一樣，檔案更小）。</dd><dt>輸出進度條</dt><dd>按下輸出後，按鈕下方會顯示目前步驟與百分比。處理好的影格會暫存：只改輸出尺寸、檔案上限、品質或重按輸出時，不必從頭處理；改了裁切或特效才會重算。</dd></dl><p class="hint">讀取動態圖需要新版 Chrome、Edge 或 Safari；Firefox 只會讀入第一格。輸出動態 WebP 需要 Chrome 或 Edge。所有處理都在你的瀏覽器內完成，圖片不會上傳。</p></div>
-<div class="g2"><label>格式<select id="fmt"><option value="png">PNG</option><option value="jpg">JPG</option><option value="webp">WebP（靜態）</option><option value="gif">GIF（可動）</option><option value="apng">APNG（可動）</option><option value="wa">WebP（可動）</option></select></label>
-<label id="qr">品質<input type="range" id="q" min="5" max="100" value="90"></label>
+<div class="g2"><label>格式<select id="fmt"><option value="png">PNG</option><option value="jpg">JPG</option><option value="webp">WebP（靜態）</option><option value="gif">GIF（可動）</option><option value="apng">APNG（可動）</option><option value="wa">WebP（可動）</option></select></label><label><input type="checkbox" id="lk" checked style="width:auto">鎖定比例</label>
+<label id="qr" style="grid-column:1/-1">品質<input type="range" id="q" min="5" max="100" value="90"></label>
 <label>寬<input type="number" id="ow" min="1"></label><label>高<input type="number" id="oh" min="1"></label>
-<label><input type="checkbox" id="lk" checked style="width:auto">鎖定比例</label><label><input type="checkbox" id="nn" style="width:auto">像素風縮放</label>
-<label>檔案上限<input type="number" id="mk" min="0" step="any" placeholder="不限"><select id="mku" aria-label="單位"><option value="KB">KB</option><option value="MB">MB</option></select></label><label><input type="checkbox" id="trim">自動裁掉透明邊</label><label id="jr">JPG 底色<input type="color" id="jc" value="#ffffff"></label>
-<label id="lpl" style="grid-column:1/-1">播放次數<select id="lpm"><option value="0">無限循環</option><option value="1">只播放一次（不循環）</option><option value="n">指定次數…</option></select></label><label id="lpr" class="hide" style="grid-column:1/-1">總次數<input type="number" id="lpn" min="2" max="65535" value="3"></label></div>
+<label>檔案上限<input type="number" id="mk" min="0" step="any" placeholder="不限"><select id="mku" aria-label="單位"><option value="MB" selected>MB</option><option value="KB">KB</option></select></label><label id="jr" style="grid-column:1/-1">JPG 底色<input type="color" id="jc" value="#ffffff"></label>
+<label id="lpl" style="grid-column:1/-1">播放次數<select id="lpm"><option value="0">無限循環</option><option value="1">只播放一次（不循環）</option><option value="n">指定次數…</option></select></label><label id="lpr" class="hide" style="grid-column:1/-1">總次數<input type="number" id="lpn" min="2" max="65535" value="3"></label>
+<label><input type="checkbox" id="nn" style="width:auto">像素風縮放</label><label><input type="checkbox" id="trim" style="width:auto">自動裁掉透明邊</label></div>
 <p class="hint" id="fh"></p><p class="hint" id="fxo"></p><div class="bar"><button class="pri" id="go">輸出</button></div><div id="xp" class="hide" aria-live="polite"><div class="xt"><span id="xpt"></span><span id="xpp"></span></div><div class="xk"><i id="xpb"></i></div></div><div id="res"></div></details>
 </div></div><div id="tlsplit" role="separator" aria-orientation="horizontal" tabindex="0" title="拖曳調整時間軸高度；點一下收合／展開；連點兩下恢復預設"><i></i></div><section id="tl"><div class="ph2"><span>時間軸 <b class="sub2" id="tcnt"></b></span><select id="mgs" title="合併後的最長邊（越小越快、檔案越小）" style="min-height:0;padding:3px 6px"><option value="480">合併 480px</option><option value="720" selected>合併 720px</option><option value="1080">合併 1080px</option><option value="0">合併 原尺寸</option></select><button type="button" id="mg" class="pri">🔗 合併成一個</button><button type="button" id="exa">⤓ 逐一導出</button></div><div id="tk"></div></section></main><nav id="bnav" class="tabs"></nav>
 

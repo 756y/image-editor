@@ -563,7 +563,7 @@ function cropC(i, src0) {
     x = b.getContext('2d'),
     sx = src.width / S.w,
     sy = src.height / S.h;
-  if (kind === 'free') {
+  if (isFreeKind(kind)) {
     // 將每次新增／刪除／反選的套索依序合成為獨立裁切遮罩，完全不碰去背遮罩。
     const mask = document.createElement('canvas'),
       mg = mask.getContext('2d');

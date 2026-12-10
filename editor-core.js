@@ -1714,14 +1714,125 @@ function shape(c, x, y, w, h, kind) {
   shapePath(c, x, y, w, h, kind);
 }
 /* 反選是否生效：自由形狀用「反選」操作（可和新增／刪除混用），其他形狀用單一開關 */
+/* 自由與魔棒共用同一份選區（S.cropPolys）：可以混著新增／刪除／反選 */
+function isFreeKind(k) {
+  return k === 'free' || k === 'wand';
+}
+/* ---- 魔棒：點一下去背結果上的區塊，取得與它相連的最大範圍 ----
+   選區遮罩存在 WANDM（以編號索引），S.cropPolys 裡只放 { add, wand: 編號, T }，
+   所以撤銷／重做、翻轉、框的移動縮放都和手繪的自由選區一樣能用。
+   T = [縮放x, 縮放y, 位移x, 位移y]：遮罩圖片座標 → 目前選區座標。 */
+const WANDM = new Map();
+let wandSeq = 0;
+function addWandMask(m) {
+  WANDM.set(++wandSeq, m);
+  return wandSeq;
+}
+function buildWandMask(img, px, py, snapR) {
+  const W = img.width, H = img.height, a = img.data, TH = 16;
+  const op = (x, y) => a[(y * W + x) * 4 + 3] >= TH;
+  let sx = Math.min(W - 1, Math.max(0, Math.floor(px))), sy = Math.min(H - 1, Math.max(0, Math.floor(py)));
+  if (!op(sx, sy)) {
+    /* 點得稍微偏一點（細邊、羽化處）：在附近找最近的不透明點 */
+    let best = null, bd = Infinity;
+    const R = Math.max(2, Math.min(40, snapR | 0));
+    for (let y = Math.max(0, sy - R); y <= Math.min(H - 1, sy + R); y++)
+      for (let x = Math.max(0, sx - R); x <= Math.min(W - 1, sx + R); x++) {
+        if (!op(x, y)) continue;
+        const d = (x - sx) * (x - sx) + (y - sy) * (y - sy);
+        if (d < bd) { bd = d; best = [x, y]; }
+      }
+    if (!best) return null;
+    [sx, sy] = best;
+  }
+  const vis = new Uint8Array(W * H), q = new Int32Array(W * H);
+  let qh = 0, qt = 0, x0 = sx, x1 = sx, y0 = sy, y1 = sy;
+  vis[sy * W + sx] = 1;
+  q[qt++] = sy * W + sx;
+  while (qh < qt) {
+    const i = q[qh++], x = i % W, y = (i - x) / W;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    for (let dy = -1; dy <= 1; dy++) {
+      const yy = y + dy;
+      if (yy < 0 || yy >= H) continue;
+      for (let dx = -1; dx <= 1; dx++) {
+        const xx = x + dx;
+        if (xx < 0 || xx >= W || (!dx && !dy)) continue;
+        const j = yy * W + xx;
+        if (vis[j] || a[j * 4 + 3] < TH) continue;
+        vis[j] = 1;
+        q[qt++] = j;
+      }
+    }
+  }
+  /* 往外擴 2 像素，保住邊緣的羽化／半透明；再遠的小雜點不會被包進來 */
+  const D = 2, tmp = new Uint8Array(W * H), out = new Uint8Array(W * H);
+  for (let y = y0; y <= y1; y++)
+    for (let x = Math.max(0, x0 - D); x <= Math.min(W - 1, x1 + D); x++) {
+      let on = 0;
+      for (let k = -D; k <= D && !on; k++) { const xx = x + k; if (xx >= 0 && xx < W && vis[y * W + xx]) on = 1; }
+      tmp[y * W + x] = on;
+    }
+  for (let y = Math.max(0, y0 - D); y <= Math.min(H - 1, y1 + D); y++)
+    for (let x = Math.max(0, x0 - D); x <= Math.min(W - 1, x1 + D); x++) {
+      let on = 0;
+      for (let k = -D; k <= D && !on; k++) { const yy = y + k; if (yy >= 0 && yy < H && tmp[yy * W + x]) on = 1; }
+      out[y * W + x] = on;
+    }
+  const cv2 = document.createElement('canvas');
+  cv2.width = W;
+  cv2.height = H;
+  const g = cv2.getContext('2d'), id = g.createImageData(W, H), d = id.data;
+  for (let i = 0; i < W * H; i++) if (out[i]) { d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 255; d[i * 4 + 3] = 255; }
+  g.putImageData(id, 0, 0);
+  return { canvas: cv2, bbox: { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 } };
+}
+function flipWandMask(m, fx, fy) {
+  const c = document.createElement('canvas');
+  c.width = m.canvas.width;
+  c.height = m.canvas.height;
+  const g = c.getContext('2d');
+  g.translate(fx ? c.width : 0, fy ? c.height : 0);
+  g.scale(fx ? -1 : 1, fy ? -1 : 1);
+  g.drawImage(m.canvas, 0, 0);
+  const b = m.bbox, W = c.width, H = c.height;
+  return { canvas: c, bbox: { x: fx ? W - (b.x + b.w) : b.x, y: fy ? H - (b.y + b.h) : b.y, w: b.w, h: b.h } };
+}
+/* 把圓形／愛心（或不是整張的矩形）轉成可編輯的自由選區，之後就能用自由／魔棒繼續新增、刪除 */
+function shapePoints(c, kind) {
+  const pts = [];
+  if (kind === 'ell') {
+    const N = 120;
+    for (let i = 0; i < N; i++) {
+      const t = (i / N) * Math.PI * 2;
+      pts.push([c.x + c.w / 2 + (Math.cos(t) * c.w) / 2, c.y + c.h / 2 + (Math.sin(t) * c.h) / 2]);
+    }
+  } else if (kind === 'heart') {
+    const P = (u, v) => [c.x + c.w * u, c.y + c.h * v];
+    const segs = [
+      [[0.5, 1], [0.15, 0.72], [0, 0.5], [0, 0.3]],
+      [[0, 0.3], [0, 0.12], [0.13, 0], [0.27, 0]],
+      [[0.27, 0], [0.38, 0], [0.46, 0.06], [0.5, 0.18]],
+      [[0.5, 0.18], [0.54, 0.06], [0.62, 0], [0.73, 0]],
+      [[0.73, 0], [0.87, 0], [1, 0.12], [1, 0.3]],
+      [[1, 0.3], [1, 0.5], [0.85, 0.72], [0.5, 1]],
+    ];
+    for (const [a, b, d, e] of segs)
+      for (let i = 0; i < 16; i++) {
+        const t = i / 16, m = 1 - t;
+        pts.push(P(m * m * m * a[0] + 3 * m * m * t * b[0] + 3 * m * t * t * d[0] + t * t * t * e[0], m * m * m * a[1] + 3 * m * m * t * b[1] + 3 * m * t * t * d[1] + t * t * t * e[1]));
+      }
+  } else pts.push([c.x, c.y], [c.x + c.w, c.y], [c.x + c.w, c.y + c.h], [c.x, c.y + c.h]);
+  return pts;
+}
 function cropInverted() {
-  if ($('#cs').value === 'free') return (S.cropPolys || []).reduce((n, o) => n + (o.invert ? 1 : 0), 0) % 2 === 1;
+  if (isFreeKind($('#cs').value)) return (S.cropPolys || []).reduce((n, o) => n + (o.invert ? 1 : 0), 0) % 2 === 1;
   return !!S.cropInv;
 }
 /* 自由形狀的點以「畫圈當下的框 (S.freeRef)」為基準儲存；框被移動／縮放／用框內圖片調整時，
    所有點依 S.freeRef → S.crop 的對應關係一起跟著走，所以功能和矩形框完全一致。 */
 function hasRealPoly() {
-  return (S.cropPolys || []).some((o) => o.points && o.points.length >= 3);
+  return (S.cropPolys || []).some((o) => o.wand || (o.points && o.points.length >= 3));
 }
 function freeOps() {
   const ops = S.cropPolys || [],
@@ -1731,10 +1842,17 @@ function freeOps() {
   if (r && r.w > 0 && r.h > 0 && (r.x !== c.x || r.y !== c.y || r.w !== c.w || r.h !== c.h)) {
     const fx = c.w / r.w,
       fy = c.h / r.h;
-    out = ops.map((o) => (o.points ? { add: o.add, points: o.points.map((q) => [c.x + (q[0] - r.x) * fx, c.y + (q[1] - r.y) * fy]) } : o));
+    out = ops.map((o) => {
+      if (o.points) return { add: o.add, points: o.points.map((q) => [c.x + (q[0] - r.x) * fx, c.y + (q[1] - r.y) * fy]) };
+      if (o.wand) {
+        const T = o.T || [1, 1, 0, 0];
+        return { add: o.add, wand: o.wand, T: [T[0] * fx, T[1] * fy, c.x + (T[2] - r.x) * fx, c.y + (T[3] - r.y) * fy] };
+      }
+      return o;
+    });
   }
   /* 還沒圈過任何形狀時，選區就是目前的框本身 */
-  if (!out.some((o) => o.points && o.points.length >= 3))
+  if (!out.some((o) => o.wand || (o.points && o.points.length >= 3)))
     out = [{ add: true, points: [[c.x, c.y], [c.x + c.w, c.y], [c.x + c.w, c.y + c.h], [c.x, c.y + c.h]] }, ...out];
   return out;
 }
@@ -1747,6 +1865,14 @@ function bakeFree() {
 function freeBBox(ops) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const o of ops) {
+    if (o.wand && o.add) {
+      const m = WANDM.get(o.wand), T = o.T || [1, 1, 0, 0];
+      if (!m) continue;
+      const b = m.bbox;
+      x0 = Math.min(x0, b.x * T[0] + T[2]); y0 = Math.min(y0, b.y * T[1] + T[3]);
+      x1 = Math.max(x1, (b.x + b.w) * T[0] + T[2]); y1 = Math.max(y1, (b.y + b.h) * T[1] + T[3]);
+      continue;
+    }
     if (!o.points || !o.add) continue;
     for (const q of o.points) {
       x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]);
@@ -1773,6 +1899,13 @@ function paintCropSelectionMask(g, sx = 1, sy = sx, ox = 0, oy = 0) {
       g.clearRect(0, 0, g.canvas.width, g.canvas.height);
       g.globalCompositeOperation = 'source-over';
       g.drawImage(inv, 0, 0);
+      continue;
+    }
+    if (op.wand) {
+      const m = WANDM.get(op.wand), T = op.T || [1, 1, 0, 0];
+      if (!m) continue;
+      g.globalCompositeOperation = op.add ? 'source-over' : 'destination-out';
+      g.drawImage(m.canvas, ox + T[2] * sx, oy + T[3] * sy, S.w * T[0] * sx, S.h * T[1] * sy);
       continue;
     }
     if (!op.points || op.points.length < 3) continue;
@@ -1811,7 +1944,7 @@ function draw() {
   const c = S.crop,
     kind = $('#cs').value,
     m = $('#cm').value,
-    freeCrop = kind === 'free',
+    freeCrop = isFreeKind(kind),
     inv = !freeCrop && !!S.cropInv,
     /* 被壓暗（＝會被去掉）的是形狀外面，還是形狀裡面 */
     dimOutside = (m !== 'hole') !== inv;
