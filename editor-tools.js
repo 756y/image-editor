@@ -34,10 +34,6 @@ function resetAll() {
   S.cropInv = false;
   freeCropUI(false);
   $('[data-pv]').click();
-  HS.u = [];
-  HS.r = [];
-  HS.last = null;
-  clearTimeout(HS.t);
   S.st = null;
   S.drag = null;
   S.lasso = null;
@@ -48,7 +44,6 @@ function resetAll() {
   S.mx = -1e4;
   $('#res').innerHTML = '';
   $('#play').textContent = '⏸';
-  histUI();
   modeUI();
   pgUI();
   gmUI();
@@ -91,10 +86,6 @@ function clearView() {
   S.cur = 0;
   LRU.clear();
   S.sgFull = S.sgOB = S.sgFB = S.sgPR = null;
-  HS.u = [];
-  HS.r = [];
-  HS.last = null;
-  histUI();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, cv.width, cv.height);
   $('#drop').classList.add('hide');
@@ -104,6 +95,23 @@ function clearView() {
 function tick() {
   clearTimeout(S.tm);
   if (S.fr.length < 2) return;
+  /* 播放前先把每一格畫面準備好，顯示載入進度，避免播到一半停住 */
+  if (S.play && !S.loading && !kfEditOn() && !document.querySelector('#cpv_v.on') && S.fr.every((_, i) => ready(i))) {
+    const done = () => (S.fast ? S.F : S.cache),
+      N = S.fr.length,
+      t0 = performance.now();
+    let i = 0;
+    while (i < N && done()[i]) i++;
+    if (i < N) {
+      while (i < N && performance.now() - t0 < 40) getRes(i++);
+      $('#busy').classList.remove('hide');
+      $('#bt').textContent = '載入中… ' + i + ' / ' + N + ' 影格';
+      $('#bbar').style.width = (i / N) * 100 + '%';
+      S.tm = setTimeout(tick, 16); /* 讓畫面有機會更新轉圈動畫 */
+      return;
+    }
+    busyUI();
+  }
   if (S.play && !kfEditOn() && !document.querySelector('#cpv_v.on') && S.fr.every((_, i) => ready(i))) {
     const nx = (S.cur + 1) % S.fr.length;
     if (nx === 0 && MODE === 'gif' && gfStop()) {
@@ -164,8 +172,8 @@ function freeCropUI() {
   if (S.fr.length) syncCrop();
   draw();
 }
-$('#lassoAdd').onclick = () => { S.lassoMode = 'add'; lassoModeUI(); later(); };
-$('#lassoDel').onclick = () => { S.lassoMode = 'del'; lassoModeUI(); later(); };
+$('#lassoAdd').onclick = () => { S.lassoMode = 'add'; lassoModeUI(); };
+$('#lassoDel').onclick = () => { S.lassoMode = 'del'; lassoModeUI(); };
 $('#cropInvert').onclick = () => {
   if (!S.fr.length) return;
   if (isFreeKind($('#cs').value)) {
@@ -180,7 +188,6 @@ $('#cropInvert').onclick = () => {
   invUI();
   syncCrop();
   draw();
-  later();
 };
 lassoModeUI();
 $$('#tools [data-t]').forEach((b) => (b.onclick = () => {
@@ -611,8 +618,6 @@ function paint(p, from) {
   st.rc = r ? [Math.min(r[0], x0), Math.min(r[1], y0), Math.max(r[2], x1), Math.max(r[3], y1)] : [x0, y0, x1, y1];
   sched();
 }
-const HS = { u: [], r: [], last: null, t: 0 };
-/* ===== 全部動作可撤銷：每次操作結束後比對「畫面狀態」，有變就記一步（筆刷另外記像素） ===== */
 const COLOR = ['cvon', 'hson', 'hcon', 'gmon', 'hh', 'hs', 'hl', 'gmx'];
 const HIDS = [...CUT_IDS, 'cm', 'cs', 'cr', ...COLOR];
 function stateStr() {
@@ -638,27 +643,9 @@ function stateStr() {
     gm: GM.st,
   });
 }
-function commit() {
-  clearTimeout(HS.t);
-  if (!S.fr.length || HS.last === null) return;
-  if (S.st || S.drag) return later();
-  const now = stateStr();
-  if (now === HS.last) return;
-  HS.u.push({ a: HS.last, b: now });
-  HS.last = now;
-  if (HS.u.length > 80) HS.u.shift();
-  HS.r = [];
-  histUI();
-}
-function later() {
-  clearTimeout(HS.t);
-  HS.t = setTimeout(commit, 350);
-}
-for (const ev of ['change', 'click', 'pointerup', 'pointercancel', 'wheel', 'keyup'])
-  document.addEventListener(ev, later, { capture: true, passive: true });
 function restoreState(json) {
   const o = JSON.parse(json),
-    old = JSON.parse(HS.last),
+    old = JSON.parse(stateStr()),
     diff = (k) => JSON.stringify(o[k]) !== JSON.stringify(old[k]),
     dv = (i) => o.v[i] !== old.v[i];
   clearTimeout(tmr);
@@ -689,7 +676,6 @@ function restoreState(json) {
       ['keys', 'seeds', 'wl', 'line'].some(diff) ||
       HIDS.some((i) => dv(i) && !COLOR.includes(i) && !['cm', 'cs', 'cr'].includes(i)),
     color = ['cp', 'hp', 'gm'].some(diff) || COLOR.some(dv);
-  HS.last = json;
   labels();
   modeUI();
   pgUI();
@@ -705,23 +691,6 @@ function restoreState(json) {
   if (matte) refresh(true);
   else draw();
 }
-/* 上一步／下一步：依目前分頁決定要操作哪一份紀錄（裁切／去背／色彩＝HS，影格＝GE，動畫＝關鍵影格 KF） */
-function histUI() {
-  const b = document.body.classList;
-  let u, r;
-  if (b.contains('mgf')) {
-    u = GE.u.length;
-    r = GE.r.length;
-  } else if (b.contains('mfx')) {
-    u = KF.on ? KF.u.length : 0;
-    r = KF.on ? KF.r.length : 0;
-  } else {
-    u = HS.u.length;
-    r = HS.r.length;
-  }
-  $('#undo').disabled = !u;
-  $('#redo').disabled = !r;
-}
 function strokeStart(ix) {
   if (!S.line) detectLine();
   S.st = {
@@ -730,81 +699,9 @@ function strokeStart(ix) {
     old: new Map(ix.map((i) => [i, S.ov[i] ? S.ov[i].slice() : new Uint8Array(S.w * S.h)])),
   };
 }
-function cut(a, [x0, y0, x1, y1]) {
-  const W = x1 - x0 + 1,
-    o = new Uint8Array(W * (y1 - y0 + 1));
-  if (a) for (let y = y0; y <= y1; y++) o.set(a.subarray(y * S.w + x0, y * S.w + x1 + 1), (y - y0) * W);
-  return o;
-}
 function strokeEnd() {
-  const st = S.st;
   S.st = null;
-  if (!st || !st.rc) return;
-  const fr = [...st.old]
-    .map(([i, old]) => ({ i, a: cut(old, st.rc), b: cut(S.ov[i], st.rc) }))
-    .filter((f) => f.a.some((v, k) => v !== f.b[k]));
-  if (!fr.length) return;
-  commit();
-  HS.u.push({ rc: st.rc, fr });
-  if (HS.u.length > 50) HS.u.shift();
-  HS.r = [];
-  histUI();
 }
-function apply(h, key) {
-  const [x0, y0, x1, y1] = h.rc,
-    W = x1 - x0 + 1;
-  for (const f of h.fr) {
-    const o = S.ov[f.i] || (S.ov[f.i] = new Uint8Array(S.w * S.h));
-    for (let y = y0; y <= y1; y++) o.set(f[key].subarray((y - y0) * W, (y - y0 + 1) * W), y * S.w + x0);
-    patch(f.i, h.rc);
-  }
-  draw();
-}
-function undo() {
-  if (S.st || S.drag) return;
-  commit();
-  const h = HS.u.pop();
-  if (!h) return;
-  if (h.flip) {
-    if (!flipDo(h.flip, 1)) return HS.u.push(h);
-    HS.r.push(h);
-    return histUI();
-  }
-  HS.r.push(h);
-  h.rc ? apply(h, 'a') : restoreState(h.a);
-  histUI();
-}
-function redo() {
-  if (S.st || S.drag) return;
-  commit();
-  const h = HS.r.pop();
-  if (!h) return;
-  if (h.flip) {
-    if (!flipDo(h.flip, 1)) return HS.r.push(h);
-    HS.u.push(h);
-    return histUI();
-  }
-  HS.u.push(h);
-  h.rc ? apply(h, 'b') : restoreState(h.b);
-  histUI();
-}
-/* 工具列的「上一步／下一步」：影格分頁＝影格編輯紀錄，動畫分頁＝關鍵影格紀錄，其餘＝裁切／去背／色彩紀錄 */
-const uiUndo = () => {
-    const b = document.body.classList;
-    if (b.contains('mgf')) gUndo();
-    else if (b.contains('mfx')) KF.on && kfUndo();
-    else undo();
-    histUI();
-  },
-  uiRedo = () => {
-    const b = document.body.classList;
-    if (b.contains('mgf')) gRedo();
-    else if (b.contains('mfx')) KF.on && kfRedo();
-    else redo();
-    histUI();
-  };
-$('#undo').onclick = uiUndo;
-$('#redo').onclick = uiRedo;
 /* ---- 翻轉：左右／上下。直接翻轉全部影格的像素，並同步翻轉筆刷痕跡、裁切框、封口線等座標；翻轉本身可撤銷（再翻一次就回原狀） ---- */
 function flipPix(d, fx, fy) {
   const w = d.width,
@@ -826,9 +723,8 @@ function flipIdx(a, w, h, fx, fy) {
   }
   return o;
 }
-function flipDo(ax, silent) {
+function flipDo(ax) {
   if (!S.fr.length || EX.run || GE.busy || PB || S.st || S.drag) return false;
-  if (!silent) commit();
   const fx = ax === 'x',
     fy = ax === 'y',
     w = S.w,
@@ -942,36 +838,16 @@ function flipDo(ax, silent) {
   }
   EX.s1 = null;
   EX.enc.clear();
-  GE.u = [];
-  GE.r = [];
   GE.sig = '';
   GE.ok = [];
   syncCrop();
   refresh(true);
-  HS.last = stateStr();
-  if (!silent) {
-    HS.u.push({ flip: ax });
-    if (HS.u.length > 80) HS.u.shift();
-    HS.r = [];
     msg(fx ? '已左右翻轉（全部影格）。' : '已上下翻轉（全部影格）。');
-  }
-  histUI();
   if (typeof syncThumb === 'function') syncThumb();
   return true;
 }
 $('#flipx').onclick = () => flipDo('x');
 $('#flipy').onclick = () => flipDo('y');
-addEventListener('keydown', (e) => {
-  if (!(e.ctrlKey || e.metaKey) || e.target.matches('input[type=number],input[type=text]')) return;
-  const k = e.key.toLowerCase();
-  if (k === 'z') {
-    e.preventDefault();
-    e.shiftKey ? redo() : undo();
-  } else if (k === 'y') {
-    e.preventDefault();
-    redo();
-  }
-});
 function rat() {
   const v = $('#cr').value;
   if (v === 'img') return S.w / S.h;
@@ -993,6 +869,13 @@ function finishLasso(commitIt) {
     if (pts.length >= 3) {
       const had = hasRealPoly(),
         c = S.crop;
+      /* 剛從矩形／圓形切過來，第一圈又完全畫在裡面：用這一圈取代原本形狀（併集不會有任何變化） */
+      const only = (S.cropPolys || []).length === 1 && S.cropPolys[0].fromShape;
+      if (only && l.mode !== 'del') {
+        const path = new Path2D(), g = document.createElement('canvas').getContext('2d');
+        freeOps()[0].points.forEach((q, i) => (i ? path.lineTo(q[0], q[1]) : path.moveTo(q[0], q[1])));
+        if (pts.every((q) => g.isPointInPath(path, q[0], q[1]))) S.cropPolys = [];
+      }
       bakeFree();
       const ops = S.cropPolys;
       /* 還沒圈過任何形狀時，框本身就是選區：要刪除或已反選就先把它實體化，否則第一圈直接取代它 */
@@ -1005,7 +888,6 @@ function finishLasso(commitIt) {
         S.freeRef = { ...bb };
       }
       syncCrop();
-      later();
     }
   }
   S.lasso = null;
@@ -1016,7 +898,7 @@ function applyCropWand(p) {
   if (!S.fr.length) return;
   if (!ready(S.cur)) return msg('去背還在計算，等一下再點', 1);
   const m = buildWandMask(proc(S.cur), p.x, p.y, Math.ceil(8 / sc()));
-  if (!m) return msg('這裡是透明的，請點在有圖的區塊上', 1);
+  if (!m) return;
   const mode = S.lassoMode || 'add',
     had = hasRealPoly(),
     c = S.crop;
@@ -1032,7 +914,6 @@ function applyCropWand(p) {
     S.freeRef = { ...bb };
   }
   syncCrop();
-  later();
   draw();
 }
 /* 從圓形／愛心／矩形切到自由或魔棒時，把目前的形狀變成可編輯的選區，才能再挖空或補一塊 */
@@ -1041,7 +922,7 @@ function shapeToFreeOnSwitch() {
     from = S.prevCs || 'rect';
   if (!S.fr.length || !isFreeKind(to) || isFreeKind(from)) return;
   if (from === 'rect' && isFull() && !S.cropInv) return;
-  S.cropPolys = [{ add: true, points: shapePoints(S.crop, from) }];
+  S.cropPolys = [{ add: true, points: shapePoints(S.crop, from), fromShape: true }];
   if (S.cropInv) S.cropPolys.push({ invert: true });
   S.cropInv = false;
   S.freeRef = { ...S.crop };
@@ -1115,12 +996,11 @@ cv.onpointerdown = (e) => {
       hy = inX && (nt || nb) ? (Math.abs(p.y - c.y) < Math.abs(p.y - B) ? -1 : 1) : 0;
     /* 魔棒：不用框的把手（免得點到物件邊緣被當成縮放）；點一下（沒拖動）才算選取 */
     if ($('#cs').value === 'wand') S.drag = { t: 'wandc', x: e.clientX, y: e.clientY, p };
-    else if (hx && hy) S.drag = { t: 'rs', a: [hx < 0 ? R : c.x, hy < 0 ? B : c.y] };
-    else if (hx || hy) S.drag = { t: 'ed', hx, hy, o: { ...c } };
+    else if (hx && hy && ($('#cs').value !== 'free' || hasRealPoly())) S.drag = { t: 'rs', a: [hx < 0 ? R : c.x, hy < 0 ? B : c.y] };
+    else if ((hx || hy) && $('#cs').value !== 'free') S.drag = { t: 'ed', hx, hy, o: { ...c } };
     else if ($('#cs').value === 'free') {
-      /* 自由形狀：邊角把手＝縮放；新增模式下抓住選區＝移動；其餘地方拖曳＝圈選 */
-      if (S.lassoMode !== 'del' && hasRealPoly() && inFreeSelection(p.sx, p.sy)) S.drag = { t: 'mv', dx: p.x - c.x, dy: p.y - c.y };
-      else {
+      /* 自由形狀：四個角＝縮放；其餘地方（包括選區裡面）拖曳＝直接圈選 */
+      {
         S.lasso = { points: [p], mode: S.lassoMode || 'add' };
         S.drag = { t: 'lasso' };
         draw();
@@ -1571,7 +1451,6 @@ $('#cfull').onclick = () => {
       }
       syncCrop();
       draw();
-      later();
     })
 );
 $('#ow').oninput = () => {
@@ -1687,3 +1566,11 @@ $('#fmt').onchange = fmtUI;
   });
   apply();
 })();
+
+/* 操作「裁切範圍」的選項時，上方工具列自動切到「裁切」 */
+['#cs', '#cm', '#lassoAdd', '#lassoDel', '#cropInvert'].forEach((id) => {
+  const el = $(id);
+  el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'click', () => {
+    if (S.tool !== 'crop') $('#tools [data-t="crop"]').click();
+  });
+});

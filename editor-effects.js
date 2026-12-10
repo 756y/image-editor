@@ -495,7 +495,6 @@ modeUI();
 gmUI();
 cdone();
 DF = $$('.panel input,.panel select').map((e) => [e, e.value, e.checked]);
-histUI();
 
 $$('.ib').forEach((b) =>
   b.addEventListener('click', (e) => {
@@ -538,8 +537,6 @@ const KF = {
   t: 0,
   play: 0,
   edit: 1,
-  u: [],
-  r: [],
   z: 1,
   px: 0,
   py: 0,
@@ -940,15 +937,14 @@ function fxInfo() {
       ' 秒，' +
       p.fps.toFixed(1) +
       ' fps' +
-      (p.cycles ? '；動作循環 ' + p.cycles + ' 次（約 ' + (p.cycles / (p.D / 1000)).toFixed(2) + ' Hz）' : '') +
+      (p.cycles ? '；動作循環 ' + p.cycles + ' 次' : '') +
       (p.N > 300 ? '　⚠ 影格很多，輸出會比較慢' : '') +
       '。';
     if (f === 'gif' && p.fps > 50)
       t += '　⚠ GIF 最高約 50 fps，輸出時會自動降到 50；要 60 fps 請改選 APNG／WebP（可動）。';
   }
   if (!fxMotion(c)) t += '　（動作幅度要搭配旋轉、縮放等動態特效才有作用）';
-  t += '　上方主畫面正在即時預覽；要調整裁切／去背，請切到上方「✂ 去背／裁切」分頁。';
-  if (!an) t += '　⚠ 目前輸出格式是靜態圖，特效不會套用，請改選 GIF／APNG／WebP（可動）。';
+  if (!an) t += (t ? '　' : '') + '⚠ 目前輸出格式是靜態圖，特效不會套用，請改選 GIF／APNG／WebP（可動）。';
   h.textContent = t;
 }
 function fxOut() {
@@ -1164,34 +1160,6 @@ function kfEditOn() {
 }
 const kfEps = () => 0.02 / KF.dur,
   kfAt = (t) => KF.items.findIndex((k) => Math.abs(k.t - t) <= kfEps());
-const kfSnapS = () => JSON.stringify({ i: KF.items, s: KF.sel, d: KF.dur });
-function kfPush() {
-  KF.u.push(kfSnapS());
-  if (KF.u.length > 60) KF.u.shift();
-  KF.r = [];
-}
-function kfLoad(j) {
-  const o = JSON.parse(j);
-  KF.items = o.i;
-  KF.sel = o.s;
-  KF.dur = o.d;
-  $('#kfdur').value = KF.dur;
-  $('#fxon').checked = true;
-  window.syncFeatureTabIcons?.();
-  kfUI();
-}
-const kfUndo = () => {
-    if (KF.u.length) {
-      KF.r.push(kfSnapS());
-      kfLoad(KF.u.pop());
-    }
-  },
-  kfRedo = () => {
-    if (KF.r.length) {
-      KF.u.push(kfSnapS());
-      kfLoad(KF.r.pop());
-    }
-  };
 /* 在播放頭的時間修改（沒有關鍵影格就自動建立，起始值＝目前補間出來的狀態） */
 function kfSet(patch) {
   let i = kfAt(KF.t);
@@ -1269,9 +1237,6 @@ function kfVals2() {
     ? '在時間軸選時間，拖動上方畫面的圖片就會自動打關鍵影格。◆ 黃色＝目前選取。'
     : '還沒有關鍵影格：選一個「範本」，或在上方畫面拖動圖片就會自動建立。';
   $('#kfpl').textContent = KF.play ? '⏸' : '▶';
-  $('#kfun').disabled = !KF.u.length;
-  $('#kfrd').disabled = !KF.r.length;
-  histUI();
   labels();
 }
 function kfPH() {
@@ -1315,7 +1280,6 @@ function kfPH() {
     }
     if (!td.m && Math.abs(e.clientX - td.x) < 4) return;
     if (!td.m) {
-      kfPush();
       td.m = 1;
     }
     td.k.t = tSn(tPos(e));
@@ -1361,7 +1325,6 @@ $('#kfad').onclick = () => {
     kfSync();
   }
   if (kfAt(KF.t) < 0) {
-    kfPush();
     kfSet({});
   } else {
     KF.sel = kfAt(KF.t);
@@ -1372,13 +1335,10 @@ $('#kfdl').onclick = () => {
   let i = kfAt(KF.t);
   if (i < 0) i = KF.sel;
   if (i < 0 || !KF.items[i]) return;
-  kfPush();
   KF.items.splice(i, 1);
   KF.sel = Math.min(i, KF.items.length - 1);
   kfUI();
 };
-$('#kfun').onclick = kfUndo;
-$('#kfrd').onclick = kfRedo;
 $('#kfvw').onclick = () => {
   KF.edit = !KF.edit;
   KF.play = 0;
@@ -1429,7 +1389,6 @@ $('#fxon').addEventListener('change', () => {
 });
 $('#kfdur').onchange = () => {
   const v = Math.max(0.2, +$('#kfdur').value || 2);
-  kfPush();
   KF.dur = v;
   $('#kfdur').value = v;
   kfUI();
@@ -1438,7 +1397,6 @@ $('#kfez').onchange = () => {
   let i = kfAt(KF.t);
   if (i < 0) i = KF.sel;
   if (i < 0 || !KF.items[i]) return;
-  kfPush();
   KF.items[i].e = $('#kfez').value;
   kfUI();
 };
@@ -1455,7 +1413,6 @@ for (const [id, p] of [
   e.oninput = () => {
     KF.play = 0;
     if (KF.sp) {
-      kfPush();
       KF.sp = 0;
     }
     kfSet({ [p]: +e.value });
@@ -1509,7 +1466,6 @@ function kfBox() {
 }
 function kfPreset(v) {
   if (!S.fr.length || !v) return;
-  kfPush();
   const b = kfBox(),
     m = 2,
     L = (-(b.x + b.w) / b.W) * 100 - m,
@@ -1782,7 +1738,6 @@ function kfBind(c) {
       return;
     }
     if (kd.first) {
-      kfPush();
       kd.first = 0;
     }
     if (kd.m === 'mv') {
@@ -1840,11 +1795,7 @@ addEventListener(
     if (MODE !== 'fx' || !KF.on || e.target.matches('input[type=number],input[type=text],select')) return;
     const k = e.key.toLowerCase(),
       m = e.ctrlKey || e.metaKey;
-    if (m && (k === 'z' || k === 'y')) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      k === 'y' || e.shiftKey ? kfRedo() : kfUndo();
-    } else if (k === 'delete') {
+    if (k === 'delete') {
       e.preventDefault();
       $('#kfdl').click();
     } else if (k === ' ' && !e.target.matches('button')) {
@@ -1877,5 +1828,4 @@ function setMode(m) {
   if (m === 'gif') gfEnter();
   else gfLeave();
   fxOut();
-  histUI();
 }

@@ -11,7 +11,7 @@
      § 背景運算（Worker 池）       BG、bgPump、workerMain；去背設定單一來源 CUT_IDS／cutParams
      § 去背主流程與畫面            proc0 / getRes / draw、結果快取 LRU、sigs／swapMatte
      § reset／load／tools          重置、播放、畫筆／吸色／裁切框等指標操作
-     § 全部動作可撤銷              HS（還原／重做）、stateStr／restoreState
+     § 全部動作可撤銷              editor-history.js；stateStr／restoreState 在 editor-tools.js
      § crop fields／encoders       裁切欄位、PNG／GIF／APNG／WebP 編碼器、輸出管線
      § colour                      曲線、色相、漸層映射
      § 關鍵影格／輸出前特效        KF、fxPlan／fxMake／fxPix
@@ -23,7 +23,7 @@
 
 /* ===== 全域狀態與共用小工具 ===== */
 const EX = { s1: null, enc: new Map(), run: 0, url: null },
-  GE = { sel: new Set(), anchor: 0, u: [], r: [], plays: 0, ok: [], sig: '', bk: null, multi: 0, drag: null, busy: 0 };
+  GE = { sel: new Set(), anchor: 0, plays: 0, ok: [], sig: '', multi: 0, drag: null, busy: 0 };
 const $ = (s) => document.querySelector(s),
   $$ = (s) => [...document.querySelectorAll(s)];
 /* ===== 去背演算法（純函式：只吃像素與參數物件，不讀 DOM；Worker 會用到的函式請維持這個性質） ===== */
@@ -1732,19 +1732,8 @@ function buildWandMask(img, px, py, snapR) {
   const W = img.width, H = img.height, a = img.data, TH = 16;
   const op = (x, y) => a[(y * W + x) * 4 + 3] >= TH;
   let sx = Math.min(W - 1, Math.max(0, Math.floor(px))), sy = Math.min(H - 1, Math.max(0, Math.floor(py)));
-  if (!op(sx, sy)) {
-    /* 點得稍微偏一點（細邊、羽化處）：在附近找最近的不透明點 */
-    let best = null, bd = Infinity;
-    const R = Math.max(2, Math.min(40, snapR | 0));
-    for (let y = Math.max(0, sy - R); y <= Math.min(H - 1, sy + R); y++)
-      for (let x = Math.max(0, sx - R); x <= Math.min(W - 1, sx + R); x++) {
-        if (!op(x, y)) continue;
-        const d = (x - sx) * (x - sx) + (y - sy) * (y - sy);
-        if (d < bd) { bd = d; best = [x, y]; }
-      }
-    if (!best) return null;
-    [sx, sy] = best;
-  }
+  /* 點到有圖就只選有圖的相連區塊；點到透明就只選透明的相連區塊 */
+  const solid = op(sx, sy);
   const vis = new Uint8Array(W * H), q = new Int32Array(W * H);
   let qh = 0, qt = 0, x0 = sx, x1 = sx, y0 = sy, y1 = sy;
   vis[sy * W + sx] = 1;
@@ -1759,14 +1748,16 @@ function buildWandMask(img, px, py, snapR) {
         const xx = x + dx;
         if (xx < 0 || xx >= W || (!dx && !dy)) continue;
         const j = yy * W + xx;
-        if (vis[j] || a[j * 4 + 3] < TH) continue;
+        /* 透明區只走上下左右，避免從斜向的細線縫隙漏過去 */
+        if (vis[j] || (a[j * 4 + 3] >= TH) !== solid || (!solid && dx && dy)) continue;
         vis[j] = 1;
         q[qt++] = j;
       }
     }
   }
   /* 往外擴 2 像素，保住邊緣的羽化／半透明；再遠的小雜點不會被包進來 */
-  const D = 2, tmp = new Uint8Array(W * H), out = new Uint8Array(W * H);
+  /* 透明區塊不外擴，才不會吃到物件 */
+  const D = solid ? 2 : 0, tmp = new Uint8Array(W * H), out = new Uint8Array(W * H);
   for (let y = y0; y <= y1; y++)
     for (let x = Math.max(0, x0 - D); x <= Math.min(W - 1, x1 + D); x++) {
       let on = 0;
@@ -1880,13 +1871,30 @@ function freeBBox(ops) {
     }
   }
   if (!isFinite(x0)) return null;
+  /* 有扣除過選區時，框要縮到實際剩下的範圍 */
+  if (ops.some((o) => o.add === false) && !ops.some((o) => o.invert)) {
+    const W = Math.max(1, Math.ceil(x1 - x0)), H = Math.max(1, Math.ceil(y1 - y0)),
+      cvs = document.createElement('canvas');
+    cvs.width = W;
+    cvs.height = H;
+    const g = cvs.getContext('2d', { willReadFrequently: true });
+    paintCropSelectionMask(g, 1, 1, -x0, -y0, ops);
+    const d = g.getImageData(0, 0, W, H).data;
+    let a = W, b = H, e = -1, f = -1;
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++)
+        if (d[(y * W + x) * 4 + 3] > 8) {
+          if (x < a) a = x; if (x > e) e = x; if (y < b) b = y; if (y > f) f = y;
+        }
+    if (e >= 0) { x1 = x0 + e + 1; y1 = y0 + f + 1; x0 += a; y0 += b; }
+  }
   const k = S.k || 1;
   return { x: x0, y: y0, w: Math.max(1 / k, x1 - x0), h: Math.max(1 / k, y1 - y0) };
 }
 /* 將自由選取操作依序合成為單一遮罩；重疊區域自然合併，反選也能作為後續新增／刪除的基礎。 */
-function paintCropSelectionMask(g, sx = 1, sy = sx, ox = 0, oy = 0) {
+function paintCropSelectionMask(g, sx = 1, sy = sx, ox = 0, oy = 0, list = freeOps()) {
   g.clearRect(0, 0, g.canvas.width, g.canvas.height);
-  for (const op of freeOps()) {
+  for (const op of list) {
     if (op.invert) {
       const inv = document.createElement('canvas');
       inv.width = g.canvas.width;

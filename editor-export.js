@@ -920,29 +920,21 @@ async function exEnc(s1, f, k, q, pr, tag = '') {
   }
   return r;
 }
-$('#go').onclick = async () => {
-  if (EX.run) return;
-  if (!S.fr.length) return msg('請先載入圖片。', 1);
+/* 完整跑一次輸出（按「輸出」和後台預先計算共用） */
+async function exBuild(report, quiet) {
   const f = $('#fmt').value,
     an = /gif|apng|wa/.test(f),
     mx = limitBytes(),
     q = +$('#q').value / 100,
-    btn = $('#go'),
     P = mx ? 6 : 1,
     [bw, bh] = baseSize(),
     rx = (+$('#ow').value || bw) / bw,
     ry = (+$('#oh').value || bh) / bh,
     uni = an && rx > 0 && Math.abs(rx / ry - 1) < 0.01,
-    psOf = (k) => (uni ? Math.min(1, rx * k) : 1);
+    psOf = (k) => (uni ? Math.min(1, rx * k) : 1),
+    rng = (a, b) => (p, t) => report(a + (b - a) * p, t);
   let b,
     k = 1;
-  EX.run = 1;
-  btn.disabled = true;
-  btn.textContent = '輸出中…';
-  xpShow(true);
-  xpSet(0, '準備中…');
-  msg('輸出中…');
-  try {
     let kStart = 1,
       ps = psOf(1),
       w0 = 0,
@@ -992,7 +984,7 @@ $('#go').onclick = async () => {
         hi = k;
         hiK = true;
       }
-      if (!best || (best.size < mx * 0.93 && bk < 1)) msg('調整到檔案上限中（優先縮小尺寸）…');
+      if (!best || (best.size < mx * 0.93 && bk < 1)) quiet || msg('調整到檔案上限中（優先縮小尺寸）…');
       while (t < P - 1 && !(best && (best.size >= mx * 0.93 || bk >= 1 - 1e-9))) {
         let g = lk * Math.sqrt(mx / ls) * 0.97;
         if (hiK)
@@ -1033,6 +1025,34 @@ $('#go').onclick = async () => {
         k = 0.05;
       }
     }
+  return { b, k };
+}
+let exReady = null,
+  exJob = null,
+  exSigNow = () => '';
+$('#go').onclick = async () => {
+  if (EX.run) return;
+  if (!S.fr.length) return msg('請先載入圖片。', 1);
+  const f = $('#fmt').value,
+    an = /gif|apng|wa/.test(f),
+    mx = limitBytes(),
+    btn = $('#go');
+  let b,
+    k = 1;
+  EX.run = 1;
+  btn.disabled = true;
+  btn.textContent = '輸出中…';
+  xpShow(true);
+  xpSet(0, '準備中…');
+  msg('輸出中…');
+  try {
+    if (exJob) {
+      exJob.report = xpSet; /* 後台正在算：接上進度條，等它算完 */
+      await exJob.done;
+    }
+    const hit = exReady && exReady.sig === exSigNow() ? exReady : await exBuild(xpSet);
+    b = hit.b;
+    k = hit.k;
     xpSet(1, '完成');
   } catch (e) {
     xpShow(false);
@@ -1078,3 +1098,81 @@ $('#go').onclick = async () => {
     if (!EX.run) xpShow(false);
   }, 2500);
 };
+
+/* ===== 看到輸出區時，在後台先把檔案做好：顯示實際大小，按「輸出」直接取用 ===== */
+(() => {
+  const fh0 = $('#fh');
+  if (!fh0) return;
+  fh0.insertAdjacentHTML('afterend', '<p class="hint" id="est"></p>');
+  const el = $('#est');
+  let seen = '', done = '', brush = 0;
+  const ids = new WeakMap();
+  let uidN = 0;
+  const idOf = (d) => ids.get(d) || (ids.set(d, ++uidN), uidN);
+  /* 只收會影響輸出的內容；平移、縮放畫面、播放都不在內 */
+  const sigNow = () => {
+    const f = $('#fmt').value;
+    return JSON.stringify([
+      S.lt, S.sgFull, brush, /gif|apng|wa/.test(f) ? 'A' : S.cur,
+      S.fr.map((x) => [idOf(x.d), x.ms]), stateStr(),
+      S.crop, S.cropPolys, S.cropInv, S.k,
+      ['fmt', 'q', 'ow', 'oh', 'jc', 'nn', 'trim', 'mk', 'mku', 'cm', 'cs', 'lpm', 'lpn'].map((i) => {
+        const e = $('#' + i);
+        return e && (e.type === 'checkbox' ? e.checked : e.value);
+      }),
+      fxCfg(),
+    ]);
+  };
+  exSigNow = sigNow;
+  const visible = () => {
+    const r = el.parentElement.getBoundingClientRect();
+    const d = el.closest('details');
+    return (!d || d.open) && el.parentElement.offsetParent && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+  };
+  const show = (r) => (el.textContent = '輸出大小：' + fmtSize(r.b.size) + '（' + r.b.dim.join('×') + '，已準備好）');
+  async function run(sig) {
+    const job = (exJob = {
+      report: (p) => (el.textContent = '後台計算中… ' + Math.round(p * 100) + '%'),
+    });
+    let finish;
+    job.done = new Promise((ok) => (finish = ok));
+    const stale = () => sigNow() !== sig;
+    try {
+      const r = await exBuild((p, t) => {
+        /* 設定改了就中止（只在逐格準備的階段中止，編碼中的讓它跑完） */
+        if (/準備影格|裁切影格|套用裁切|縮放影格/.test(t || '') && stale()) throw Error('stale');
+        job.report(p, t);
+      }, true);
+      if (stale()) throw Error('stale');
+      exReady = { ...r, sig };
+      done = sig;
+      show(r);
+    } catch (e) {
+      if (e.message === 'stale') {
+        EX.s1 = null;
+        EX.enc.clear();
+        el.textContent = '';
+      } else {
+        console.warn(e);
+        done = sig;
+        el.textContent = '無法預先計算：' + e.message;
+      }
+    } finally {
+      exJob = null;
+      finish();
+    }
+  }
+  /* 筆刷是直接改像素，另外記一次 */
+  $('#cv').addEventListener('pointerup', () => {
+    if (S.tool === 'erase' || S.tool === 'restore') brush++;
+  });
+  setInterval(() => {
+    if (exJob || EX.run || GE.busy || PB || document.hidden || S.drag || S.loading || S.pend || S.fast) return;
+    if (!S.fr.length) return (el.textContent = ''), (done = ''), (exReady = null);
+    if (!visible()) return;
+    const now = sigNow();
+    if (exReady && exReady.sig !== now) (exReady = null), (done = ''), (el.textContent = '');
+    if (now !== seen) seen = now; /* 設定停下來（下一輪仍相同）才開始算 */
+    else if (now !== done && S.fr.every((_, i) => ready(i))) run(now);
+  }, 700);
+})();

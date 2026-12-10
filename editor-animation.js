@@ -23,33 +23,12 @@ function gfLoad(s) {
   S.cache = [];
   gfAfter(s.sel, s.cur);
 }
-function gePush() {
-  GE.u.push(gfSnap());
-  if (GE.u.length > 20) GE.u.shift();
-  GE.r = [];
-}
-function gUndo() {
-  if (!GE.u.length) return;
-  GE.r.push(gfSnap());
-  gfLoad(GE.u.pop());
-}
-function gRedo() {
-  if (!GE.r.length) return;
-  GE.u.push(gfSnap());
-  gfLoad(GE.r.pop());
-}
-/* 影格表改變後的收尾（soft＝只是切回這個分頁，不動撤銷紀錄） */
+/* 影格表改變後的收尾（soft＝只是切回這個分頁，不動快取） */
 function gfAfter(sel, cur, soft) {
   GE.spdBase = null;
   $('#gspd').value = 100;
   labels();
-  if (!soft) {
-    LRU.clear();
-    HS.u = [];
-    HS.r = [];
-    HS.last = stateStr();
-    histUI();
-  }
+  if (!soft) LRU.clear();
   S.last = null;
   S.raw = null;
   const n = S.fr.length;
@@ -74,7 +53,6 @@ function gfAfter(sel, cur, soft) {
 }
 /* idx：新的影格順序（舊影格編號，或 {d,ms} 新影格）。可以刪、可以重複、可以換序 */
 function gfRemap(idx, sel) {
-  gePush();
   bgStop();
   const used = new Set(),
     nfr = [],
@@ -207,8 +185,6 @@ function gfUI() {
     c.on && fxActive(c)
       ? '⚠ 「動畫加工」目前是開啟的，輸出時會套用在這些影格上。要逐格編輯加工後的結果，請按「烘焙」。'
       : '';
-  histUI();
-  $$('.gbund').forEach((b) => b.classList.toggle('hide', !GE.bk));
   $('#gmulti').textContent = (GE.multi ? '☑' : '☐') + ' 多選模式';
   const f = S.fr[gS()[0]];
   if (f) {
@@ -412,7 +388,6 @@ function gSetMs(ix, v) {
   GE.spdBase = null;
   $('#gspd').value = 100;
   labels();
-  gePush();
   for (const i of ix) S.fr[i].ms = v;
   gfLabels();
   gfUI();
@@ -425,7 +400,6 @@ $('#gmall').onclick = () => gSetMs(gAll(), gMs());
 $('#gspd').oninput = () => {
   if (!S.fr.length) return;
   if (!GE.spdBase) {
-    gePush();
     GE.spdBase = S.fr.map((f) => f.ms);
   }
   const k = +$('#gspd').value / 100;
@@ -684,9 +658,6 @@ function gfAdopt(fr, name) {
   center();
   draw();
   fmtUI();
-  GE.u = [];
-  GE.r = [];
-  HS.last = stateStr();
   gfAfter([0], 0);
   msg(S.w + '×' + S.h + ' px，' + fr.length + ' 格。');
 }
@@ -783,22 +754,12 @@ async function gfBake() {
       xpSet(0.8 + (0.2 * (j + 1)) / bs.length, '整理影格 ' + (j + 1) + ' / ' + bs.length);
       if (j % 6 === 5) await yld();
     }
-    const bk = {
-      snap: gfSnap(),
-      w: S.w,
-      h: S.h,
-      name: S.name,
-      state: stateStr(),
-      fx: $$('#fxp input,#fxp select').map((e) => [e, e.value, e.checked]),
-      kf: kfSave(),
-    };
     EX.s1 = null;
     gfAdopt(out, S.name);
     /* 關鍵影格已經烘進影格裡，一併清掉，免得重新啟用時再套用一次 */
     kfReset(KF0);
-    GE.bk = bk;
     gfUI();
-    msg('烘焙完成：' + out.length + ' 格。去背／裁切／色彩／特效設定已重設；不滿意可按「還原烘焙前」。');
+    msg('烘焙完成：' + out.length + ' 格。去背／裁切／色彩／特效設定已重設；不滿意可按「上一步」。');
   } catch (e) {
     msg(e.message || String(e), 1);
   } finally {
@@ -811,65 +772,6 @@ async function gfBake() {
   }
 }
 $$('.gbake').forEach((b) => (b.onclick = gfBake));
-$$('.gbund').forEach((b) => (b.onclick = gbundo));
-function gbundo() {
-  const b = GE.bk;
-  if (!b) return;
-  GE.bk = null;
-  bgStop();
-  S.lt = (S.lt || 0) + 1;
-  EX.s1 = null;
-  clearTimeout(S.tm);
-  S.w = b.w;
-  S.h = b.h;
-  S.name = b.name;
-  S.fr = b.snap.fr.map((f) => ({ d: f.d, ms: f.ms }));
-  S.cur = cl(b.snap.cur, 0, S.fr.length - 1);
-  S.last = null;
-  S.raw = null;
-  S.A = [];
-  S.OB = [];
-  S.PR = [];
-  S.FB = [];
-  S.A2 = [];
-  S.SMc = [];
-  S.ov = [];
-  S.col = [];
-  S.P0 = [];
-  S.F = [];
-  S.cache = [];
-  HS.last = stateStr();
-  LRU.clear();
-  restoreState(b.state);
-  b.fx.forEach(([e, v, c]) => {
-    e.value = v;
-    e.checked = c;
-  });
-  LRU.clear();
-  bgStop();
-  for (const k of GSHARE) S[k] = b.snap[k].slice();
-  S.ov = b.snap.ov.map((o) => o && o.slice());
-  S.col = b.snap.col.map((m) => m && new Map(m));
-  S.P0 = [];
-  S.F = [];
-  S.cache = [];
-  const g = sigs();
-  S.sgFull = g.full;
-  S.sgOB = g.ob;
-  S.sgFB = g.fb;
-  S.sgPR = g.pr;
-  S.pend = 0;
-  labels();
-  center();
-  syncCrop(1);
-  fxInfo();
-  fxOut();
-  GE.u = [];
-  GE.r = [];
-  if (b.kf) kfReset(b.kf);
-  gfAfter(b.snap.sel, b.snap.cur);
-  msg('已還原到烘焙前。');
-};
 /* ---- 進入／離開分頁 ---- */
 function gfEnter() {
   strip.classList.remove('hide');
@@ -895,11 +797,8 @@ addEventListener(
     const k = e.key,
       K = k.toLowerCase(),
       m = e.ctrlKey || e.metaKey;
-    if (m && (K === 'z' || K === 'y')) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      K === 'y' || e.shiftKey ? gRedo() : gUndo();
-    } else if (k === 'Delete' || k === 'Backspace') {
+    if (m && (K === 'z' || K === 'y')) return;
+    if (k === 'Delete' || k === 'Backspace') {
       e.preventDefault();
       gDel();
     } else if (m && K === 'a') {
@@ -939,7 +838,7 @@ const TABS = [
     ['color', '🎨', '色彩'],
     ['fx', '✨', '動畫'],
     ['frames', '🎞', '影格'],
-    ['out', '⤓', '匯出'],
+    ['out', '<svg viewBox="0 0 24 24" width="1.15em" height="1.15em" aria-hidden="true" style="vertical-align:-0.2em"><path d="M3 13.5h4.2l1.6 2.6h6.4l1.6-2.6H21V19a2.5 2.5 0 0 1-2.5 2.5h-13A2.500 2.500 0 0 1 3 19z" fill="#4f8ff7"/><path d="M12 2 17.500 8H14.200v5.500h-4.400V8H6.500z" fill="#25d0c0" stroke="#25d0c0" stroke-width="1" stroke-linejoin="round"/></svg>', '匯出'],
   ],
   TM = { crop: ['cut', 0], bg: ['cut', 1], color: ['cut', 2], fx: ['fx', 3], frames: ['gif', 4], out: [null, 5] };
 const tabsHtml = (h) =>
@@ -988,15 +887,27 @@ function syncTabs() {
     )
   );
 }
+/* 裁切／框內圖片工具 → 切回移動（複製／剪下浮動中除外，以免被取消） */
+function toPan() {
+  const fp = $('#fpNo');
+  if ((S.tool === 'crop' || S.tool === 'img') && !(fp && fp.offsetParent)) $('#tools [data-t="pan"]').click();
+}
 function setTab(t) {
   const b = document.body;
   if (t === 'pool') {
+    /* 要在面板切換之前判斷，切換後浮動列被隱藏就判斷不到了 */
+    toPan();
     b.classList.remove('sh-insp');
     b.classList.toggle('sh-pool');
     syncTabs();
     return;
   }
   const m = TM[t];
+  /* 點下方「裁切」時，上方工具也切到裁切（複製／剪下浮動中除外，以免被取消） */
+  const fp = $('#fpNo');
+  if (t === 'crop' && S.tool !== 'crop' && !(fp && fp.offsetParent)) $('#tools [data-t="crop"]').click();
+  /* 切到其他分頁時，裁切工具回到移動 */
+  if (t !== 'crop') toPan();
   if (m[0] && m[0] !== MODE) setMode(m[0]);
   const same = TAB === t && b.classList.contains('sh-insp');
   TAB = t;
@@ -1046,8 +957,6 @@ function kfLoadState(o) {
     t: o.t,
     play: 0,
     edit: o.edit,
-    u: [],
-    r: [],
     z: o.z,
     px: o.px,
     py: o.py,
@@ -1061,7 +970,7 @@ function kfLoadState(o) {
   kfUI();
   fxInfo();
 }
-/* 直接套用一份關鍵影格狀態（烘焙／還原烘焙用） */
+/* 直接套用一份關鍵影格狀態（烘焙用） */
 function kfReset(o) {
   Object.assign(KF, {
     on: o.on,
@@ -1071,8 +980,6 @@ function kfReset(o) {
     t: o.t,
     play: 0,
     edit: o.edit,
-    u: [],
-    r: [],
     z: o.z,
     px: o.px,
     py: o.py,
@@ -1104,80 +1011,6 @@ function syncThumb() {
   c.th = thumb(d);
   $$('#pg .pt[data-id="' + c.id + '"] img, #tl .tbar[data-id="' + c.id + '"] img').forEach((i) => (i.src = c.th));
   pvDraw();
-}
-function saveCur() {
-  const c = gc(curId);
-  if (!c || !S.fr.length) return;
-  syncThumb();
-  c.snap = {
-    kf: kfSave(),
-    snap: gfSnap(),
-    w: S.w,
-    h: S.h,
-    name: S.name,
-    state: stateStr(),
-    fx: $$('#fxp input,#fxp select,#fmt,#q')
-      .filter((e) => e.id)
-      .map((e) => [e.id, e.value, e.checked]),
-  };
-}
-function pRestore(b) {
-  bgStop();
-  S.lt = (S.lt || 0) + 1;
-  EX.s1 = null;
-  clearTimeout(S.tm);
-  S.w = b.w;
-  S.h = b.h;
-  S.name = b.name;
-  S.fr = b.snap.fr.map((f) => ({ d: f.d, ms: f.ms }));
-  S.cur = cl(b.snap.cur, 0, S.fr.length - 1);
-  S.last = null;
-  S.raw = null;
-  S.A = [];
-  S.OB = [];
-  S.PR = [];
-  S.FB = [];
-  S.A2 = [];
-  S.SMc = [];
-  S.ov = [];
-  S.col = [];
-  S.P0 = [];
-  S.F = [];
-  S.cache = [];
-  HS.last = stateStr();
-  LRU.clear();
-  restoreState(b.state);
-  b.fx.forEach(([id, v, c]) => {
-    const e = $('#' + id);
-    if (e) {
-      e.value = v;
-      e.checked = c;
-    }
-  });
-  LRU.clear();
-  bgStop();
-  for (const k of GSHARE) S[k] = b.snap[k].slice();
-  S.ov = b.snap.ov.map((o) => o && o.slice());
-  S.col = b.snap.col.map((m) => m && new Map(m));
-  S.P0 = [];
-  S.F = [];
-  S.cache = [];
-  const g = sigs();
-  S.sgFull = g.full;
-  S.sgOB = g.ob;
-  S.sgFB = g.fb;
-  S.sgPR = g.pr;
-  S.pend = 0;
-  labels();
-  center();
-  syncCrop(1);
-  fxInfo();
-  fxOut();
-  fmtUI();
-  GE.u = [];
-  GE.r = [];
-  $('#drop').classList.add('hide');
-  gfAfter(b.snap.sel, b.snap.cur);
 }
 function openClip(id, force) {
   if (id !== curId) showPV(0);
@@ -1305,7 +1138,11 @@ document.addEventListener('click', (e) => {
     if (!mob()) msg('已切到「' + S.name + '」，調整格式後按「輸出」。');
   } else {
     openClip(id);
-    if (mob()) document.body.classList.remove('sh-pool');
+    /* 手機：素材面板保持開著，方便連續切換預覽 */
+    $('#tools [data-t="pan"]').click(); /* 點檔案後工具回到移動 */
+    /* 點到目前這個檔案也要立刻切回它的畫面（關掉合成預覽） */
+    showPV(0);
+    if (S.fr.length) draw();
   }
 });
 /* 時間軸拖曳排序：只有底部把手可拖，所以手指在時間軸上左右滑動只會捲動 */
@@ -1920,57 +1757,6 @@ $('#tk').addEventListener('pointerdown', (e) => {
   addEventListener('pointerup', u);
   addEventListener('pointercancel', u);
 });
-/* ===== 保存（烘焙）：去背／裁切／色彩／動畫一次存下 ===== */
-const shrink = (cv) => {
-  const k = Math.min(1, 720 / Math.max(cv.width, cv.height)),
-    o = document.createElement('canvas');
-  o.width = Math.max(1, (cv.width * k) | 0);
-  o.height = Math.max(1, (cv.height * k) | 0);
-  o.getContext('2d').drawImage(cv, 0, 0, o.width, o.height);
-  return o.getContext('2d').getImageData(0, 0, o.width, o.height);
-};
-async function bakeClip(id) {
-  if (!id || EX.run || GE.busy || PB) return;
-  EX.run = 1;
-  GE.busy = 1;
-  xpShow(true);
-  try {
-    const c = gc(id);
-    openClip(id, 1);
-    await waitReady();
-    const s1 = await exStage1(
-        'gif',
-        true,
-        (p, t) => xpSet(p, '保存中｜' + (t || '')),
-        Math.min(1, 720 / Math.max(...baseSize()))
-      ),
-      tb = s1.tb;
-    const fr = s1.bs.map((b, j) => {
-      if (tb) {
-        const o = document.createElement('canvas');
-        o.width = tb.w;
-        o.height = tb.h;
-        o.getContext('2d').drawImage(b, tb.x, tb.y, tb.w, tb.h, 0, 0, tb.w, tb.h);
-        b = o;
-      }
-      return { d: shrink(b), ms: s1.bs.length === 1 ? 1000 : s1.ms[j] };
-    });
-    EX.s1 = null;
-    c.bk = fr;
-    c.th = thumb(fr[0].d);
-    msg('已保存目前的修改（' + fr.length + ' 格）。之後再改動，請再按一次保存。');
-  } catch (e) {
-    msg(e.message || String(e), 1);
-  } finally {
-    EX.run = 0;
-    GE.busy = 0;
-    renderAll();
-    pvDraw();
-    setTimeout(() => {
-      if (!EX.run) xpShow(false);
-    }, 1200);
-  }
-}
 /* 複製：有保存過就複製保存結果，否則複製原始素材；不帶編輯設定與復原紀錄 */
 function copyClip(id) {
   const c = gc(id);
@@ -1986,11 +1772,6 @@ function copyClip(id) {
   renderAll();
   msg('已複製成「' + name + '」。');
 }
-$('.tg2').insertAdjacentHTML(
-  'beforeend',
-  '<button type="button" id="bkSave" title="保存目前素材的修改">💾保存</button>'
-);
-$('#bkSave').onclick = () => bakeClip(curId);
 $('#tl').insertAdjacentHTML('afterbegin', '<div class="tlh" title="拖曳調整時間軸高度"><i></i></div>');
 $('#tl .tlh').addEventListener('pointerdown', (e) => {
   e.preventDefault();
@@ -2202,251 +1983,6 @@ if (mob() && !clips.length) {
   document.body.classList.add('sh-pool');
   syncTabs();
 }
-/* ===== 自動暫存到瀏覽器（IndexedDB）：像素只寫一次，設定每次覆寫 ===== */
-(() => {
-  const GL = [
-    'fmt',
-    'q',
-    'ow',
-    'oh',
-    'lk',
-    'nn',
-    'mk',
-    'mku',
-    'trim',
-    'jc',
-    'lpm',
-    'lpn',
-    'gfit',
-    'gsort',
-    'gpos',
-    'gnms',
-    'gms',
-    'gfps',
-    'gspd',
-    'gdn',
-    'gkeep',
-    'mgs',
-  ];
-  let db,
-    ready = 0,
-    dirty = 0,
-    busy = 0,
-    warned = 0,
-    n = 0,
-    have = new Set();
-  const ids = new WeakMap(),
-    pre = Date.now().toString(36) + '-';
-  const req = (r) =>
-    new Promise((ok, no) => {
-      r.onsuccess = () => ok(r.result);
-      r.onerror = () => no(r.error);
-    });
-  const open = () =>
-    new Promise((ok, no) => {
-      const r = indexedDB.open('image-editor-autosave', 1);
-      r.onupgradeneeded = () => {
-        // 不假設資料庫一定是全新建立，避免舊版／中斷建立的資料庫造成升級失敗。
-        if (!r.result.objectStoreNames.contains('meta')) r.result.createObjectStore('meta');
-        if (!r.result.objectStoreNames.contains('pix')) r.result.createObjectStore('pix');
-      };
-      r.onsuccess = () => {
-        r.result.onversionchange = () => r.result.close();
-        ok(r.result);
-      };
-      r.onerror = () => no(r.error);
-      r.onblocked = () => console.warn('自動暫存資料庫正被另一個分頁占用；請關閉其他編輯器分頁後重試。');
-    });
-  async function flush() {
-    if (!ready || !dirty || busy || EX.run || GE.busy || PB || S.st || S.drag || S.loading || S.pend) return;
-    busy = 1;
-    dirty = 0;
-    try {
-      saveCur();
-      const used = new Map(),
-        ref = (f) => {
-          let k = ids.get(f.d);
-          if (!k) {
-            k = pre + ++n;
-            ids.set(f.d, k);
-          }
-          used.set(k, f.d);
-          return { k, ms: f.ms };
-        },
-        list = (a) => a && a.map(ref);
-      const meta = {
-        TL: TL.slice(),
-        curId,
-        uid,
-        PH,
-        TAB,
-        g: GL.map((i) => {
-          const e = $('#' + i);
-          return e && [i, e.value, e.checked];
-        }).filter(Boolean),
-        clips: clips.map((c) => {
-          const o = { ...c, frames: list(c.frames), bk: list(c.bk) };
-          if (c.snap) {
-            const s = { ...c.snap.snap, fr: list(c.snap.snap.fr) };
-            for (const k of GSHARE) s[k] = [];
-            o.snap = { ...c.snap, snap: s };
-          }
-          return o;
-        }),
-      };
-      const t = db.transaction(['meta', 'pix'], 'readwrite'),
-        P = t.objectStore('pix'),
-        done = new Promise((ok, no) => {
-          t.oncomplete = ok;
-          t.onerror = t.onabort = () => no(t.error);
-        });
-      for (const [k, d] of used) if (!have.has(k)) P.put(d, k);
-      for (const k of have) if (!used.has(k)) P.delete(k);
-      t.objectStore('meta').put(meta, 'state');
-      await done;
-      have = new Set(used.keys());
-      warned = 0;
-    } catch (e) {
-      dirty = 1;
-      if (!warned) {
-        warned = 1;
-        msg('自動暫存失敗（瀏覽器空間可能不足），重新整理前請先匯出作品。', 1);
-        toast('自動暫存失敗（瀏覽器空間可能不足）。重新整理頁面前，請先匯出作品。', 1, 12000);
-      }
-      console.warn(e);
-    } finally {
-      busy = 0;
-    }
-  }
-  async function restore(m) {
-    const P = db.transaction('pix').objectStore('pix'),
-      keys = await req(P.getAllKeys()),
-      vals = await req(db.transaction('pix').objectStore('pix').getAll()),
-      map = new Map(keys.map((k, i) => [k, vals[i]]));
-    for (const [k, d] of map) ids.set(d, k);
-    have = new Set(keys);
-    const list = (a) =>
-      a &&
-      a.map((f) => {
-        const d = map.get(f.k);
-        if (!d) throw Error('缺少影格資料');
-        return { d, ms: f.ms };
-      });
-    clips = m.clips.map((c) => {
-      const o = { ...c, frames: list(c.frames), bk: list(c.bk) };
-      if (c.snap) o.snap = { ...c.snap, snap: { ...c.snap.snap, fr: list(c.snap.snap.fr) } };
-      return o;
-    });
-    TL = m.TL;
-    uid = m.uid;
-    PH = m.PH || 0;
-    curId = 0;
-    const c = gc(m.curId) || clips[0];
-    if (!S.crop) S.crop = { x: 0, y: 0, w: 1, h: 1 };
-    PB = 0;
-    openClip(c.id, 1);
-    await waitReady();
-    for (const [i, v, k] of m.g) {
-      const e = $('#' + i);
-      if (e) {
-        e.value = v;
-        e.checked = k;
-      }
-    }
-    labels();
-    fmtUI();
-    fxOut();
-    setTab(m.TAB || 'crop');
-    renderAll();
-    center();
-    draw();
-  }
-  function ask(m) {
-    PB = 1;
-    const w = document.createElement('dialog');
-    w.id = 'rsdlg';
-    w.innerHTML =
-      '<h3>發現未儲存的資料</h3><p>上次的編輯內容還在。要復原，還是重置？</p><div><button type="button" data-r="0">重置</button><button type="button" data-r="1" autofocus>復原</button></div>';
-    document.body.appendChild(w);
-    w.addEventListener('cancel', (e) => e.preventDefault());
-    w.showModal();
-    w.onclick = async (e) => {
-      const r = e.target.dataset.r;
-      if (r === undefined) return;
-      if (r === '0') {
-        if (!confirm('確定要重置嗎？上次的資料會永久刪除。')) return;
-        const t = db.transaction(['meta', 'pix'], 'readwrite');
-        t.objectStore('meta').clear();
-        t.objectStore('pix').clear();
-        t.oncomplete = () => {
-          w.remove();
-          PB = 0;
-          ready = 1;
-        };
-        return;
-      }
-      w.remove();
-      try {
-        await restore(m);
-        ready = 1;
-        msg('已復原上次的編輯狀態。');
-      } catch (err) {
-        PB = 0;
-        console.warn(err);
-        msg('復原失敗：' + (err.message || err) + '。暫存資料仍保留，請重新整理再試。', 1);
-      }
-    };
-  }
-  // 事件在 capture 階段發生時，編輯器自己的 handler 尚未完成；
-  // 延後一小段時間再寫入，避免把操作前的舊狀態存進資料庫。
-  let saveTimer = 0;
-  function markDirty() {
-    dirty = 1;
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => flush(), 350);
-  }
-  for (const ev of [
-    'change', 'click', 'input', 'pointerup', 'pointercancel',
-    'keyup', 'drop', 'wheel', 'compositionend',
-  ]) {
-    document.addEventListener(ev, markDirty, { capture: true, passive: true });
-  }
-  let seen = '';
-  setInterval(() => {
-    const s = clips.length + ':' + uid + ':' + EX.run;
-    if (s !== seen) {
-      seen = s;
-      dirty = 1;
-    }
-    flush();
-  }, 1000);
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      clearTimeout(saveTimer);
-      flush();
-    }
-  });
-  addEventListener('pagehide', () => {
-    clearTimeout(saveTimer);
-    flush();
-  });
-  addEventListener('freeze', () => {
-    clearTimeout(saveTimer);
-    flush();
-  });
-  (async () => {
-    try {
-      db = await open();
-      const m = await req(db.transaction('meta').objectStore('meta').get('state'));
-      if (m && m.clips.length) ask(m);
-      else ready = 1;
-      navigator.storage && navigator.storage.persist && navigator.storage.persist();
-    } catch (e) {
-      console.warn(e);
-      msg('此瀏覽器無法使用自動暫存。', 1);
-    }
-  })();
-})();
 /* ===== 播放同步：影格列、關鍵影格、合成預覽共用同一個播放／暫停狀態 ===== */
 (() => {
   let mode = '',
@@ -2544,4 +2080,387 @@ if (mob() && !clips.length) {
     S.play = 0;
     seek();
   });
+})();
+
+/* ===== 選區複製／剪下：先浮在畫面上可拖動，按「確定」才寫進影格（或另存成新素材） ===== */
+(() => {
+  let FP = null;
+  const bar = $('#fpBar'),
+    mk = (w, h) => {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      return c;
+    },
+    g2 = (c) => c.getContext('2d', { willReadFrequently: true });
+
+  /* 目前圈起來的範圍（圖片原尺寸的黑白遮罩）；沒有圈任何東西時回傳 null */
+  function selMask() {
+    const kind = $('#cs').value,
+      free = isFreeKind(kind),
+      inv = cropInverted();
+    if (!inv && isFull() && (free ? !hasRealPoly() : kind === 'rect')) return null;
+    const m = mk(S.w, S.h),
+      g = g2(m);
+    if (free) paintCropSelectionMask(g, 1);
+    else {
+      const c = S.crop;
+      g.fillStyle = '#fff';
+      shape(g, c.x, c.y, c.w, c.h, kind);
+      g.fill();
+      if (inv) {
+        g.globalCompositeOperation = 'xor';
+        g.fillRect(0, 0, S.w, S.h);
+      }
+    }
+    const id = g.getImageData(0, 0, S.w, S.h),
+      d = id.data,
+      bits = new Uint8Array(S.w * S.h);
+    for (let p = 0; p < bits.length; p++) {
+      bits[p] = d[p * 4 + 3] >= 128 ? 1 : 0;
+      d[p * 4 + 3] = bits[p] * 255;
+    }
+    g.putImageData(id, 0, 0);
+    return { canvas: m, bits };
+  }
+  /* 選區內「看得到的內容」的外框（所有影格合起來） */
+  function contentBox(bits) {
+    let x0 = S.w,
+      y0 = S.h,
+      x1 = -1,
+      y1 = -1;
+    for (let i = 0; i < S.fr.length; i++) {
+      const d = g2(getRes(i)).getImageData(0, 0, S.w, S.h).data;
+      for (let y = 0, p = 0; y < S.h; y++)
+        for (let x = 0; x < S.w; x++, p++)
+          if (bits[p] && d[p * 4 + 3] > 8) {
+            if (x < x0) x0 = x;
+            if (x > x1) x1 = x;
+            if (y < y0) y0 = y;
+            if (y > y1) y1 = y;
+          }
+    }
+    return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+  }
+  /* 畫面上看到的區塊（含去背、色彩調整） */
+  function piece(i) {
+    const b = FP.bb,
+      c = mk(b.w, b.h),
+      g = g2(c);
+    g.drawImage(getRes(i), -b.x, -b.y);
+    g.globalCompositeOperation = 'destination-in';
+    g.drawImage(FP.mask.canvas, -b.x, -b.y);
+    return c;
+  }
+  const modeUI2 = () => {
+    $('#fpCopy').classList.toggle('on', !!FP && FP.mode === 'copy');
+    $('#fpCut').classList.toggle('on', !!FP && FP.mode === 'cut');
+    bar.classList.toggle('hide', !FP);
+  };
+  function end(note, restoreTool) {
+    if (!FP) return;
+    const tool = FP.tool;
+    FP = null;
+    $('#fpNew').checked = false;
+    modeUI2();
+    if (restoreTool) $('#tools [data-t="' + tool + '"]').click();
+    if (note) msg(note);
+    if (S.fr.length) draw();
+  }
+  async function start(mode) {
+    if (!S.fr.length) return msg('請先載入圖片。', 1);
+    if (EX.run || GE.busy || PB) return;
+    if (FP) {
+      /* 已經浮起來了：在複製／剪下之間切換 */
+      FP.mode = mode;
+      modeUI2();
+      return draw();
+    }
+    GE.busy = 1;
+    try {
+      msg('處理中…');
+      await waitReady();
+    } finally {
+      GE.busy = 0;
+    }
+    const mask = selMask(),
+      bb = mask && contentBox(mask.bits);
+    if (!bb) {
+      const t = mask ? '選取的範圍裡沒有內容（都是透明的）。' : '請先框選或圈選一塊區域，再按複製／剪下。';
+      msg(t, 1);
+      return toast(t, 1, 4000);
+    }
+    const tool = S.tool;
+    showPV(0);
+    $('#tools [data-t="pan"]').click();
+    S.play = 0;
+    $('#play').textContent = '▶';
+    /* 複製時稍微錯開，才看得出多了一份 */
+    const off = mode === 'copy' ? Math.max(1, Math.round(16 / sc())) : 0;
+    FP = { mode, tool, mask, bb, dx: 0, dy: 0, fr: S.fr, clip: curId, drag: null, cache: [] };
+    move(off, off);
+    modeUI2();
+    msg((mode === 'copy' ? '已複製' : '已剪下') + '：拖曳區塊移動位置，按「確定」才會保存。');
+    draw();
+  }
+  function move(dx, dy) {
+    const b = FP.bb;
+    FP.dx = Math.round(cl(dx, 1 - b.x - b.w, S.w - b.x - 1));
+    FP.dy = Math.round(cl(dy, 1 - b.y - b.h, S.h - b.y - 1));
+  }
+
+  const drawBase = draw;
+  draw = function () {
+    if (FP && (FP.fr !== S.fr || FP.clip !== curId)) {
+      const tool = FP.tool;
+      FP = null;
+      modeUI2();
+      $('#tools [data-t="' + tool + '"]').click();
+    }
+    if (!FP) return drawBase();
+    const r = stage.getBoundingClientRect(),
+      d = devicePixelRatio || 1;
+    if (cv.width !== Math.round(r.width * d) || cv.height !== Math.round(r.height * d)) {
+      cv.width = Math.round(r.width * d);
+      cv.height = Math.round(r.height * d);
+    }
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    ctx.clearRect(0, 0, r.width, r.height);
+    const s = sc(),
+      i = S.cur,
+      b = FP.bb;
+    ctx.imageSmoothingEnabled = s < 3;
+    let base = shown(i);
+    if (FP.mode === 'cut') {
+      const c = mk(S.w, S.h),
+        g = g2(c);
+      g.drawImage(base, 0, 0, S.w, S.h);
+      g.globalCompositeOperation = 'destination-out';
+      g.drawImage(FP.mask.canvas, 0, 0);
+      base = c;
+    }
+    ctx.drawImage(base, S.ox, S.oy, S.w * s, S.h * s);
+    const p = FP.cache[i] || (FP.cache[i] = piece(i)),
+      X = S.ox + (b.x + FP.dx) * s,
+      Y = S.oy + (b.y + FP.dy) * s;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(S.ox, S.oy, S.w * s, S.h * s);
+    ctx.clip();
+    ctx.drawImage(p, X, Y, b.w * s, b.h * s);
+    ctx.restore();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#fff';
+    ctx.strokeRect(X, Y, b.w * s, b.h * s);
+    ctx.strokeStyle = '#2f6bff';
+    ctx.setLineDash([6, 4]);
+    ctx.strokeRect(X, Y, b.w * s, b.h * s);
+    ctx.setLineDash([]);
+  };
+
+  /* 拖曳：抓到區塊＝移動區塊；其他地方照舊（平移／雙指縮放） */
+  const down = cv.onpointerdown,
+    mv = cv.onpointermove;
+  cv.onpointerdown = (e) => {
+    if (FP) {
+      if (S.pp.size) FP.drag = null;
+      else {
+        const p = pt(e),
+          b = FP.bb,
+          t = 18 / sc(),
+          x = b.x + FP.dx,
+          y = b.y + FP.dy;
+        if (p.x >= x - t && p.x <= x + b.w + t && p.y >= y - t && p.y <= y + b.h + t) {
+          cv.setPointerCapture(e.pointerId);
+          S.pp.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          FP.drag = { x: p.x - FP.dx, y: p.y - FP.dy };
+          return;
+        }
+      }
+    }
+    down(e);
+  };
+  cv.onpointermove = (e) => {
+    if (FP && FP.drag && S.pp.size < 2) {
+      const p = pt(e);
+      move(p.x - FP.drag.x, p.y - FP.drag.y);
+      return sched();
+    }
+    mv(e);
+  };
+  for (const n of ['onpointerup', 'onpointerleave', 'onpointercancel']) {
+    const f = cv[n];
+    cv[n] = (e) => {
+      if (FP) FP.drag = null;
+      f(e);
+    };
+  }
+
+  /* ---- 確定 ---- */
+  const snapNow = () => ({
+    fr: S.fr.map((f) => ({ d: f.d, ms: f.ms })),
+    ov: (S.ov || []).map((o) => o && o.slice()),
+    col: (S.col || []).map((m) => m && new Map(m)),
+    crop: { ...S.crop },
+    polys: (S.cropPolys || []).slice(),
+    ref: S.freeRef && { ...S.freeRef },
+    inv: !!S.cropInv,
+    k: S.k,
+    cs: $('#cs').value,
+  });
+  function load(s) {
+    bgStop();
+    S.lt = (S.lt || 0) + 1;
+    S.fr = s.fr.map((f) => ({ d: f.d, ms: f.ms }));
+    S.ov = s.ov.map((o) => o && o.slice());
+    S.col = s.col.map((m) => m && new Map(m));
+    for (const k of GSHARE) S[k] = [];
+    S.P0 = [];
+    S.F = [];
+    S.cache = [];
+    S.crop = { ...s.crop };
+    S.cropPolys = s.polys.slice();
+    S.freeRef = s.ref && { ...s.ref };
+    S.cropInv = s.inv;
+    S.k = s.k;
+    $('#cs').value = s.cs;
+    LRU.clear();
+    S.sgFull = S.sgOB = S.sgFB = S.sgPR = null;
+    S.last = S.raw = null;
+    EX.s1 = null;
+    EX.enc.clear();
+    GE.sig = '';
+    GE.ok = [];
+    freeCropUI();
+    cropFields();
+    const [bw, bh] = baseSize();
+    $('#ow').value = bw;
+    $('#oh').value = bh;
+    refresh(true);
+    if ($('#cuton').checked) bgPump();
+    gfBuild();
+    syncThumb();
+  }
+  /* 另存成新素材：內容＝畫面上看到的區塊，裁到剛好的大小 */
+  function addClip() {
+    const src = gc(curId),
+      fr = S.fr.map((f, i) => ({ d: g2(piece(i)).getImageData(0, 0, FP.bb.w, FP.bb.h), ms: f.ms })),
+      base = src.name + (FP.mode === 'cut' ? ' 剪下' : ' 複製');
+    let name = base,
+      n = 2;
+    while (clips.some((c) => c.name === name)) name = base + ' ' + n++;
+    clips.splice(clips.indexOf(src) + 1, 0, { id: ++uid, name, frames: fr, th: thumb(fr[0].d) });
+    renderAll();
+    return name;
+  }
+  async function ok() {
+    if (!FP || EX.run || GE.busy || PB) return;
+    const asNew = $('#fpNew').checked,
+      { mode, mask, bb, dx, dy } = FP,
+      bits = mask.bits,
+      W = S.w,
+      H = S.h;
+    if (!asNew && mode === 'copy' && !dx && !dy) return end('位置沒有移動，內容沒有變化。', 1);
+    GE.busy = 1;
+    try {
+      await waitReady();
+      const name = asNew ? addClip() : '';
+      if (asNew && mode === 'copy') {
+        GE.busy = 0;
+        return end('已建立新素材「' + name + '」（在素材庫）。', 1);
+      }
+      const next = snapNow();
+      for (let i = 0; i < S.fr.length; i++) {
+        /* 先用目前（未修改）的資料算出去背結果，最後一次換上 */
+        const src = asNew ? null : proc0(i).data,
+          out = new ImageData(new Uint8ClampedArray(S.fr[i].d.data), W, H),
+          o = out.data,
+          ov = (next.ov[i] = next.ov[i] || new Uint8Array(W * H));
+        if (mode === 'cut')
+          for (let p = 0; p < bits.length; p++)
+            if (bits[p]) {
+              o[p * 4 + 3] = 0;
+              ov[p] = 1; /* 1＝擦掉 */
+              if (next.col[i]) next.col[i].delete(p);
+            }
+        if (!asNew)
+          for (let y = bb.y; y < bb.y + bb.h; y++)
+            for (let x = bb.x; x < bb.x + bb.w; x++) {
+              const p = y * W + x,
+                X = x + dx,
+                Y = y + dy;
+              if (!bits[p] || X < 0 || Y < 0 || X >= W || Y >= H || !src[p * 4 + 3]) continue;
+              const q = Y * W + X,
+                a = src[p * 4 + 3] / 255,
+                gone = mode === 'cut' && bits[q],
+                da = gone ? 0 : proc0At(i, q)[3] / 255,
+                dc = da ? proc0At(i, q) : [0, 0, 0],
+                ra = a + da * (1 - a);
+              for (let c = 0; c < 3; c++) o[q * 4 + c] = (src[p * 4 + c] * a + dc[c] * da * (1 - a)) / ra;
+              o[q * 4 + 3] = ra * 255;
+              ov[q] = 2; /* 2＝保留原樣，不再被去背吃掉 */
+              if (next.col[i]) next.col[i].delete(q);
+            }
+        next.fr[i] = { d: out, ms: S.fr[i].ms };
+        cacheDst = null;
+        if (i % 4 === 3) await paintYield();
+      }
+      /* 做完後清掉選區，整張圖完整顯示 */
+      next.crop = { x: 0, y: 0, w: W, h: H };
+      next.polys = [];
+      next.ref = null;
+      next.inv = false;
+      next.k = 1;
+      if (!isFreeKind(next.cs)) next.cs = 'rect';
+      end('', 0);
+      load(next);
+      $('#tools [data-t="crop"]').click();
+      msg(
+        asNew
+          ? '已剪下並建立新素材「' + name + '」（在素材庫）。'
+          : (mode === 'cut' ? '已剪下並移動' : '已複製') + '，已保存。可按「上一步」復原。'
+      );
+    } catch (e) {
+      msg('操作失敗：' + (e.message || e), 1);
+    } finally {
+      GE.busy = 0;
+      cacheDst = null;
+    }
+  }
+  /* 目的地目前看到的顏色（去背後、色彩調整前） */
+  let cacheDst = null;
+  function proc0At(i, q) {
+    if (!cacheDst || cacheDst.i !== i) cacheDst = { i, d: proc0(i).data };
+    return cacheDst.d.subarray(q * 4, q * 4 + 4);
+  }
+
+  $('#fpCopy').onclick = () => start('copy');
+  $('#fpCut').onclick = () => start('cut');
+  $('#fpNo').onclick = () => end('已取消，沒有任何變更。', 1);
+  $('#fpOk').onclick = ok;
+
+  /* 浮動中去做別的事（換分頁、翻轉、改設定…）＝取消 */
+  const SAFE = '#cv,#fpBar,#fpCopy,#fpCut,[data-pv],[data-tab="crop"],.shx,#tlsplit,#toast';
+  const bail = (e) => {
+    if (!FP || (e.target.closest && e.target.closest(SAFE))) return;
+    /* 浮動中按上一步／下一步＝只取消這次浮動（和 Ctrl+Z 一樣），不會再多退一步 */
+    if (e.type === 'click' && e.target.closest('#undo,#redo,#kfun,#kfrd')) e.stopImmediatePropagation();
+    end('已取消複製／剪下（尚未按確定）。', 1);
+  };
+  document.addEventListener('click', bail, true);
+  document.addEventListener('input', bail, true);
+  document.addEventListener('change', bail, true);
+  document.addEventListener('drop', () => end('', 1), true);
+  addEventListener(
+    'keydown',
+    (e) => {
+      const z = (e.ctrlKey || e.metaKey) && /^[zy]$/i.test(e.key);
+      if (FP && (e.key === 'Escape' || z)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        end('已取消，沒有任何變更。', 1);
+      }
+    },
+    true
+  );
 })();
