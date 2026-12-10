@@ -1011,7 +1011,6 @@ function setTab(t) {
 document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-tab]');
   if (t) setTab(t.dataset.tab);
-  if (e.target.closest('.shc')) (document.body.classList.remove('sh-pool', 'sh-insp'), syncTabs());
 });
 const frs = (c) => (c.id === curId ? S.fr : c.snap ? c.snap.snap.fr : c.frames);
 function thumb(d) {
@@ -2159,7 +2158,7 @@ renderAll();
   const root = document.documentElement;
   document.addEventListener('pointerdown', (e) => {
     const h = e.target.closest('.shx');
-    if (!h || !mob() || e.target.closest('.shc')) return;
+    if (!h || !mob()) return;
     y0 = e.clientY;
     h0 = h.parentElement.getBoundingClientRect().height;
     mv = 0;
